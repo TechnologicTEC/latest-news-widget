@@ -29,8 +29,11 @@ class IconCache(
     /** The saved icon for [host], or null if there isn't one (yet). */
     fun file(host: String): File? = File(dir, "${safe(host)}.png").takeIf { it.length() > 0 }
 
-    /** Downloads icons for any of [hosts] not saved yet. Never throws for a single bad site. */
-    suspend fun fetchMissing(hosts: Collection<String>) = withContext(io) {
+    /**
+     * Downloads icons for any of [hosts] not saved yet. Never throws for a
+     * single bad site. Returns true if it tried any.
+     */
+    suspend fun fetchMissing(hosts: Collection<String>): Boolean = withContext(io) {
         dir.mkdirs()
         val now = clock()
         val todo = hosts.distinct().filter { host ->
@@ -42,7 +45,7 @@ class IconCache(
         coroutineScope {
             todo.map { host -> async { gate.withPermit { download(host, now) } } }.awaitAll()
         }
-        Unit
+        todo.isNotEmpty()
     }
 
     private fun download(host: String, now: Long) {

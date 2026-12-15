@@ -124,4 +124,19 @@ class RefresherTest {
         settings.markFailed("No internet")
         assertNotNull("retries after a failure", refresher.refreshIfStale())
     }
+
+    @Test
+    fun `tells the widget after saving, again when new icons arrive, and when offline`() = runBlocking {
+        val icons = IconCache(File(tmp.root, "icons"), CountingHttp(), { now }, Dispatchers.IO)
+        var calls = 0
+        fun make(source: NewsSource) =
+            Refresher(settings, articles, source, icons, { now }, Dispatchers.IO, onChanged = { calls++ })
+        val source = FakeSource(topics.associate { t -> t.id to listOf(a(t.id, 0)) })
+        make(source).refresh()
+        assertEquals("stories saved + icons fetched", 2, calls)
+        make(source).refresh()
+        assertEquals("icons already saved: one redraw", 3, calls)
+        make(FakeSource(emptyMap(), failing = topics.map { it.id }.toSet())).refresh()
+        assertEquals("offline still redraws, to say so", 4, calls)
+    }
 }

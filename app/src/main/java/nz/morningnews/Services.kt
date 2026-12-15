@@ -17,6 +17,7 @@ import nz.morningnews.data.SettingsStore
 import nz.morningnews.data.Topic
 import nz.morningnews.data.TopicEditor
 import nz.morningnews.data.UrlConnectionHttp
+import nz.morningnews.widget.NewsWidget
 import nz.morningnews.work.Scheduler
 import java.io.File
 
@@ -33,6 +34,7 @@ class Services private constructor(private val context: Context) {
         articles = articles,
         source = GoogleNewsRssSource(http, RssParser { Xml.newPullParser() }),
         icons = icons,
+        onChanged = { NewsWidget.updateAll(context) },
     )
 
     /** Lives as long as the app's process, so a refresh isn't cut short by turning the phone. */
@@ -64,12 +66,15 @@ class Services private constructor(private val context: Context) {
             }
             settings.setTopics(updated)
             val after = if (before == null) updated.last() else updated.first { it.id == before.id }
-            if (TopicEditor.needsFetch(before, after)) refresher.refresh()
+            if (TopicEditor.needsFetch(before, after)) refresher.refresh() else NewsWidget.updateAll(context)
         }
     }
 
     fun removeTopic(id: String) {
-        scope.launch { settings.setTopics(TopicEditor.remove(settings.current().topics, id)) }
+        scope.launch {
+            settings.setTopics(TopicEditor.remove(settings.current().topics, id))
+            NewsWidget.updateAll(context)
+        }
     }
 
     fun setWakeMinutes(minutes: Int) {

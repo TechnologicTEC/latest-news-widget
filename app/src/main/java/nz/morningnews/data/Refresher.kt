@@ -20,6 +20,8 @@ import kotlinx.coroutines.withContext
  * morning alarm): fetch every topic, at most 2 at once; merge with what's
  * saved; drop old stories; save; then fetch any new website icons.
  * A topic whose fetch fails keeps its saved stories.
+ * [onChanged] runs once the stories are saved, and again once new icons
+ * are in, so the home-screen widget can redraw.
  */
 class Refresher(
     private val settings: SettingsStore,
@@ -29,6 +31,7 @@ class Refresher(
     private val clock: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val parallel: Int = 2,
+    private val onChanged: suspend () -> Unit = {},
 ) {
 
     data class Outcome(val updated: List<String>, val failed: List<String>) {
@@ -100,6 +103,7 @@ class Refresher(
         } else if (outcome.failed.isNotEmpty()) {
             settings.markFailed(lastError?.message ?: "Couldn't fetch stories")
         }
+        onChanged()
 
         if (icons != null && outcome.updated.isNotEmpty()) {
             // Icons only for the stories the app and widget actually show.
@@ -107,8 +111,9 @@ class Refresher(
                 .mapNotNull { IconCache.hostOf(it.article.sourceUrl) }
                 .toSet()
             try {
-                icons.fetchMissing(shown)
+                val tried = icons.fetchMissing(shown)
                 icons.prune(merged.values.flatten().mapNotNull { IconCache.hostOf(it.sourceUrl) }.toSet())
+                if (tried) onChanged()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

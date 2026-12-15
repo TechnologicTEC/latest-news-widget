@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: helpers for testing the widget on an emulator. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Start with adb shell am start, adding the boolean extra "small" for the 4×2 one. -->
+        <activity
+            android:name=".debug.PinWidgetActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- The same widget, but opening at 4×2, to check the small layout. -->
+        <receiver
+            android:name=".debug.SmallWidgetReceiver"
+            android:exported="true"
+            android:label="Latest News (debug 4×2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/news_widget_small_debug" />
+        </receiver>
+    </application>
+</manifest>
