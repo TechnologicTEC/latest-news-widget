@@ -19,6 +19,10 @@ object Colors {
     val letterTile = Color(0xFF5E6369)
     val noticeBg = Color(0xFFFFF1CC)
     val noticeText = Color(0xFF4F3A00)
+    val danger = Color(0xFFA1231B)
+    val divider = Color(0xFFD6D0C6)
+    /** The "chosen" state of a choice button: dark, like the widget's "See all" button. */
+    val chosen = Color(0xFF1A1A1A)
 }
 
 /** A topic's colour: [strong] for its name, underline and widget label; [tint] for its panel. */

@@ -48,7 +48,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
@@ -301,16 +300,7 @@ private fun rememberSiteIcon(host: String?, icons: IconCache, reload: Boolean): 
 @Composable
 private fun SettingsLink(onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .heightIn(min = 56.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("Settings", style = Type.button, textDecoration = TextDecoration.Underline)
-        }
+        PillButton("Settings", onClick, kind = ButtonKind.Text, underline = true)
     }
 }
 

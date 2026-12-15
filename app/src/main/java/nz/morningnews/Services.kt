@@ -11,8 +11,11 @@ import nz.morningnews.data.ArticleStore
 import nz.morningnews.data.GoogleNewsRssSource
 import nz.morningnews.data.IconCache
 import nz.morningnews.data.Refresher
+import nz.morningnews.data.Region
 import nz.morningnews.data.RssParser
 import nz.morningnews.data.SettingsStore
+import nz.morningnews.data.Topic
+import nz.morningnews.data.TopicEditor
 import nz.morningnews.data.UrlConnectionHttp
 import java.io.File
 
@@ -39,10 +42,37 @@ class Services private constructor(context: Context) {
         scope.launch { refresher.refreshIfStale() }
     }
 
-    /** Fetches new stories now (the Refresh button). */
+    /**
+     * Fetches new stories now (the Refresh button, or after a topic changes).
+     * If a refresh is already running, this one runs straight after it.
+     */
     fun refreshNow() {
-        if (refresher.running.value) return
         scope.launch { refresher.refresh() }
+    }
+
+    /** Adds a topic ([before] is null) or saves changes to one, then fetches if its search changed. */
+    fun saveTopic(before: Topic?, name: String, query: String, region: Region) {
+        scope.launch {
+            val topics = settings.current().topics
+            val updated = if (before == null) {
+                if (!TopicEditor.canAdd(topics) || name.isBlank()) return@launch
+                TopicEditor.add(topics, name, query, region)
+            } else {
+                if (name.isBlank()) return@launch
+                TopicEditor.update(topics, before.id, name, query, region)
+            }
+            settings.setTopics(updated)
+            val after = if (before == null) updated.last() else updated.first { it.id == before.id }
+            if (TopicEditor.needsFetch(before, after)) refresher.refresh()
+        }
+    }
+
+    fun removeTopic(id: String) {
+        scope.launch { settings.setTopics(TopicEditor.remove(settings.current().topics, id)) }
+    }
+
+    fun setWakeMinutes(minutes: Int) {
+        scope.launch { settings.setWakeMinutes(minutes) }
     }
 
     companion object {
