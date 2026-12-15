@@ -1,0 +1,81 @@
+package nz.morningnews.data
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** Where headlines come from. Kept small so Google News could be swapped for another source. */
+interface NewsSource {
+    /** Latest headlines for one topic, best first. Throws IOException on network failure. */
+    suspend fun fetch(topic: Topic): List<Article>
+}
+
+/** Minimal HTTP GET, so tests can supply canned responses. */
+interface Http {
+    fun <T> get(url: String, read: (InputStream) -> T): T
+}
+
+/** Plain HttpURLConnection with short timeouts. No third-party HTTP library. */
+class UrlConnectionHttp(
+    private val connectTimeoutMs: Int = 10_000,
+    private val readTimeoutMs: Int = 15_000,
+) : Http {
+    override fun <T> get(url: String, read: (InputStream) -> T): T {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = connectTimeoutMs
+            conn.readTimeout = readTimeoutMs
+            conn.instanceFollowRedirects = true
+            conn.setRequestProperty("User-Agent", USER_AGENT)
+            val code = conn.responseCode
+            if (code !in 200..299) throw IOException("HTTP $code")
+            return conn.inputStream.buffered().use(read)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    companion object {
+        const val USER_AGENT = "Mozilla/5.0 (Linux; Android) LatestNewsWidget/1.0"
+    }
+}
+
+object GoogleNewsUrl {
+    fun build(topic: Topic, window: String): String {
+        val q = URLEncoder.encode("${topic.query.trim()} when:$window", "UTF-8")
+        val r = topic.region
+        return "https://news.google.com/rss/search?q=$q&hl=${r.hl}&gl=${r.gl}&ceid=${r.ceid}"
+    }
+}
+
+/**
+ * Google News RSS search. Asks for the last day; if a quiet topic returns fewer
+ * than [minResults] stories, asks again for the last 3 days.
+ */
+class GoogleNewsRssSource(
+    private val http: Http,
+    private val parser: RssParser,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val minResults: Int = 3,
+    private val maxResults: Int = 30,
+) : NewsSource {
+
+    override suspend fun fetch(topic: Topic): List<Article> = withContext(io) {
+        var items = load(topic, "1d")
+        if (items.size < minResults) {
+            val wider = load(topic, "3d")
+            if (wider.size > items.size) items = wider
+        }
+        items.take(maxResults).mapIndexed { i, it ->
+            Article(topic.id, it.title, it.link, it.source, it.sourceUrl, it.publishedAt, i)
+        }
+    }
+
+    private fun load(topic: Topic, window: String): List<RssParser.Item> =
+        http.get(GoogleNewsUrl.build(topic, window)) { parser.parse(it) }
+}

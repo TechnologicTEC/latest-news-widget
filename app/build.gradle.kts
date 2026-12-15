@@ -48,4 +48,6 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    // A plain-Java XML pull parser, so the RSS parser can be tested off-device.
+    testImplementation(libs.kxml2)
 }

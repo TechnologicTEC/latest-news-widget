@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- Hand-written sample in the same shape as a Google News RSS search feed. -->
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <generator>NFE/5.0</generator>
+    <title>"Liam Lawson" when:1d - Google News</title>
+    <link>https://news.google.com/search?q=%22Liam+Lawson%22</link>
+    <language>en-NZ</language>
+    <description>Google News</description>
+    <item>
+      <title>Lawson confirmed at Racing Bulls for 2027 season - NZ Herald</title>
+      <link>https://news.google.com/rss/articles/AAA?oc=5</link>
+      <guid isPermaLink="false">AAA</guid>
+      <pubDate>Tue, 15 Dec 2026 04:00:00 GMT</pubDate>
+      <description>&lt;a href="https://news.google.com/rss/articles/AAA"&gt;Lawson confirmed&lt;/a&gt;</description>
+      <source url="https://www.nzherald.co.nz">NZ Herald</source>
+    </item>
+    <item>
+      <title>Q&amp;A: Lawson on Red Bull - "waiting for me to fail" - GPFans</title>
+      <link>https://news.google.com/rss/articles/BBB?oc=5</link>
+      <pubDate>Tue, 15 Dec 2026 02:30:00 GMT</pubDate>
+      <source url="https://www.gpfans.com">GPFans</source>
+    </item>
+    <item>
+      <title><![CDATA[Lawson's mum on his Christmas return - Stuff]]></title>
+      <link>https://news.google.com/rss/articles/CCC?oc=5</link>
+      <pubDate>not a date</pubDate>
+    </item>
+    <item>
+      <title>Item with no link is skipped - Nobody</title>
+      <pubDate>Tue, 15 Dec 2026 01:00:00 GMT</pubDate>
+      <source url="https://example.com">Nobody</source>
+    </item>
+  </channel>
+</rss>
