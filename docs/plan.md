@@ -21,7 +21,9 @@ One older, not-phone-confident person in NZ (Samsung Android) should wake up to 
 - **Package:** `nz.morningnews` (internal id, never shown). App label: "Latest News" (see design decisions).
 
 **One challenge to the agreed approach: the morning refresh**
-WorkManager alone can't fire at a set time. If the phone sits in deep Doze overnight, the job may wait until they pick it up, which defeats the point. Instead, a light **`AlarmManager.setAndAllowWhileIdle`** alarm, ~40 min before the wake-up time, enqueues an **expedited one-time WorkManager job**. This needs no special permission, no foreground service and nothing that keeps running; the alarm only wakes a short job. Everything else stays WorkManager: a periodic refresh every 4 h (network connected, battery not low), plus a refresh when the app is opened and data is over 1 h old. A boot / time-change receiver re-arms the morning alarm.
+WorkManager alone can't fire at a set time. If the phone sits in deep Doze overnight, the job may wait until they pick it up, which defeats the point. Instead, a light **`AlarmManager.setAndAllowWhileIdle`** alarm, 75 min before the wake-up time (was ~40 min; see phase 7 below), enqueues an **expedited one-time WorkManager job**. This needs no special permission, no foreground service and nothing that keeps running; the alarm only wakes a short job. Everything else stays WorkManager: a periodic refresh every 4 h (network connected, battery not low), plus a refresh when the app is opened and data is over 1 h old. A boot / time-change receiver re-arms the morning alarm.
+
+*Found in phase 7:* Android gives this kind of alarm a delivery window of up to 1 hour (`dumpsys alarm` shows `window=+1h`), so a 40-min lead could fetch after the reader is up. The lead is now 75 min, so stories are ready at least 15 min before the wake-up time. The periodic job is registered with `KEEP`, because re-registering it on every app start restarted its 4-hour countdown.
 
 ## Design decisions from the Figma review (supersede anything above)
 Figma file: https://www.figma.com/design/tHfHSMABnJJNshSPfDQX1D (page "v3 – refined").
@@ -64,7 +66,7 @@ Later and optional (not v1): YouTube channel RSS videos.
 ## Risks
 - **Google News RSS changes or blocks** (it's unofficial and its terms say personal use). Mitigations: the `NewsSource` interface, parser tests on fixtures, and a failure keeps the old stories without crashing.
 - **Samsung battery management** may kill or delay background work. Mitigations: the Unrestricted setup step in INSTALL.md, the Doze-safe morning alarm, and refresh-on-open.
-- **Overnight Doze delays.** The morning job may run up to ~15 min late. The 40-min lead time covers that.
+- **Overnight Doze delays.** The morning alarm may go off up to 1 h late. The 75-min lead time covers that.
 - **Ranking is heuristic.** "Popular" is approximated from coverage; I'll tune it on real feeds in phase 3.
 - **Redirect links** go through `news.google.com` first. That's fine in a browser but adds a short hop.
 - **Keystore loss** blocks updates, so INSTALL.md stresses backups.

@@ -17,12 +17,13 @@ import nz.morningnews.data.SettingsStore
 import nz.morningnews.data.Topic
 import nz.morningnews.data.TopicEditor
 import nz.morningnews.data.UrlConnectionHttp
+import nz.morningnews.work.Scheduler
 import java.io.File
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
 /** The app's shared pieces, made once per process and used by the app, the jobs and the widget. */
-class Services private constructor(context: Context) {
+class Services private constructor(private val context: Context) {
     private val http = UrlConnectionHttp()
     val settings = SettingsStore(context.settingsDataStore)
     val articles = ArticleStore(File(context.filesDir, "articles.json"))
@@ -72,7 +73,25 @@ class Services private constructor(context: Context) {
     }
 
     fun setWakeMinutes(minutes: Int) {
-        scope.launch { settings.setWakeMinutes(minutes) }
+        scope.launch {
+            settings.setWakeMinutes(minutes)
+            Scheduler.armMorningAlarm(context, minutes)
+        }
+    }
+
+    /**
+     * Sets up the regular background fetch and the morning alarm. Safe to call
+     * often: it replaces what was there. [done] runs once it's finished.
+     */
+    fun scheduleAll(done: () -> Unit = {}) {
+        scope.launch {
+            try {
+                Scheduler.schedulePeriodic(context)
+                Scheduler.armMorningAlarm(context, settings.current().wakeMinutes)
+            } finally {
+                done()
+            }
+        }
     }
 
     companion object {

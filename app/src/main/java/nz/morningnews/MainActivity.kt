@@ -15,6 +15,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val services = Services.get(this)
+        // Makes sure background fetching is set up (it's also redone after a restart).
+        services.scheduleAll()
         setContent {
             LatestNewsTheme {
                 // Two screens, switched with plain state (no navigation library).
