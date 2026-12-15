@@ -1,14 +1,12 @@
 package nz.morningnews.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -21,15 +19,16 @@ import androidx.glance.LocalSize
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
+import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.itemsIndexed
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -48,9 +47,12 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import nz.morningnews.MainActivity
 import nz.morningnews.R
@@ -63,34 +65,31 @@ import nz.morningnews.ui.theme.TopicColors
  * a strip of topic colours, a white header with "See all", then the best
  * stories. Small (4×2) shows 2 stories, medium (4×4) shows 5 with their source.
  * Always light. Tapping a story opens it in the browser.
+ *
+ * Every redraw is one-off ([updateAll]): the widget is drawn once and handed
+ * to the home screen. Glance's usual way keeps a background job (and so the
+ * phone) awake for about 45 seconds after each redraw, in case the widget
+ * changes again; this widget doesn't need that.
  */
 class NewsWidget : GlanceAppWidget() {
 
     override val sizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM))
 
     /** What one render needs: the model, and a tile picture for each row. */
-    private class Data(val version: Int, val model: WidgetModel, val tiles: Map<String, Bitmap>)
+    private class Data(val model: WidgetModel, val tiles: Map<String, Bitmap>)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val first = load(context)
-        provideContent {
-            // A refresh bumps the version, so a widget that's already showing reloads.
-            val version by changes.collectAsState()
-            val data by produceState(first, version) {
-                if (version != first.version) value = load(context)
-            }
-            Content(data)
-        }
+        val data = load(context)
+        provideContent { Content(data) }
     }
 
     private suspend fun load(context: Context): Data = withContext(Dispatchers.IO) {
-        val version = changes.value
         val services = Services.get(context)
         val model = WidgetModel.build(services.settings.current(), services.articles.load(), System.currentTimeMillis())
         val tiles = model.rows.associate { row ->
             row.link to SiteIcons.draw(context, row.host?.let(services.icons::file), row.letter)
         }
-        Data(version, model, tiles)
+        Data(model, tiles)
     }
 
     @Composable
@@ -227,37 +226,53 @@ class NewsWidget : GlanceAppWidget() {
         /** The 4×4 size and up: 5 stories with their source. */
         val MEDIUM = DpSize(180.dp, 280.dp)
 
-        private val changes = MutableStateFlow(0)
-
         private fun color(c: Color) = ColorProvider(c)
+
+        /** One redraw at a time: Glance can't draw the same widget twice at once. */
+        private val drawing = Mutex()
 
         /** Redraws every widget on the home screen. Never throws. */
         suspend fun updateAll(context: Context) {
-            changes.update { it + 1 }
-            try {
-                NewsWidget().updateAll(context)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("LatestNews", "Couldn't update the widget", e)
-            }
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getInstalledProvidersForPackage(context.packageName, null)
+                .flatMap { manager.getAppWidgetIds(it.provider).asList() }
+            draw(context, ids)
         }
 
-        /** For the system's regular widget update: newer "2h ago" times. */
-        internal fun markChanged() = changes.update { it + 1 }
+        /** Draws the given widgets once and hands them to the home screen. Never throws. */
+        suspend fun draw(context: Context, appWidgetIds: Collection<Int>) = drawing.withLock {
+            val manager = AppWidgetManager.getInstance(context)
+            val glance = GlanceAppWidgetManager(context)
+            for (id in appWidgetIds) {
+                try {
+                    val views = NewsWidget().compose(context, glance.getGlanceIdBy(id), manager.getAppWidgetOptions(id))
+                    manager.updateAppWidget(id, views)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("LatestNews", "Couldn't draw the widget", e)
+                }
+            }
+        }
     }
 }
 
-class NewsWidgetReceiver : GlanceAppWidgetReceiver() {
+open class NewsWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = NewsWidget()
 
-    override fun onUpdate(
-        context: Context,
-        appWidgetManager: android.appwidget.AppWidgetManager,
-        appWidgetIds: IntArray,
-    ) {
-        NewsWidget.markChanged()
-        super.onUpdate(context, appWidgetManager, appWidgetIds)
+    /**
+     * A widget was placed, or the hourly redraw (so "2h ago" stays right).
+     * Drawn once rather than through Glance's usual 45-second session.
+     */
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val pending = goAsync()
+        scope.launch {
+            try {
+                NewsWidget.draw(context.applicationContext, appWidgetIds.asList())
+            } finally {
+                pending.finish()
+            }
+        }
     }
 
     /** The first widget was placed: make sure stories get fetched, even if the app was never opened. */
@@ -269,3 +284,5 @@ class NewsWidgetReceiver : GlanceAppWidgetReceiver() {
         }
     }
 }
+
+private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

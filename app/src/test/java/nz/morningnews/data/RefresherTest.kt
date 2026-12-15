@@ -1,6 +1,7 @@
 package nz.morningnews.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -29,8 +30,10 @@ class RefresherTest {
     /** Returns canned stories, or throws for topics listed in [failing]. Tracks how many fetches overlap. */
     private class FakeSource(val stories: Map<String, List<Article>>, val failing: Set<String> = emptySet()) : NewsSource {
         val active = AtomicInteger()
+        val fetches = AtomicInteger()
         var maxActive = 0
         override suspend fun fetch(topic: Topic): List<Article> {
+            fetches.incrementAndGet()
             val n = active.incrementAndGet()
             synchronized(this) { maxActive = maxOf(maxActive, n) }
             try {
@@ -138,5 +141,17 @@ class RefresherTest {
         assertEquals("icons already saved: one redraw", 3, calls)
         make(FakeSource(emptyMap(), failing = topics.map { it.id }.toSet())).refresh()
         assertEquals("offline still redraws, to say so", 4, calls)
+    }
+
+    @Test
+    fun `a fetch that waits for another one skips if that one just got fresh stories`() = runBlocking {
+        val source = FakeSource(topics.associate { t -> t.id to listOf(a(t.id, 0)) })
+        val (refresher, _, _) = setup(source)
+        // The regular job and the morning job start together; only one should fetch.
+        val first = async { refresher.refresh() }
+        val second = async { refresher.refreshIfStale(15 * 60_000L) }
+        assertNotNull(first.await())
+        assertNull(second.await())
+        assertEquals(topics.size, source.fetches.get())
     }
 }

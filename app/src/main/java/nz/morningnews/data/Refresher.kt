@@ -48,18 +48,21 @@ class Refresher(
     /**
      * Refreshes only if the last good fetch is older than [maxAgeMs], there
      * never was one, or the last try failed. Returns null when the saved
-     * stories were fresh enough.
+     * stories were fresh enough. Checked after any running refresh finishes,
+     * so two jobs starting together fetch only once.
      */
-    suspend fun refreshIfStale(maxAgeMs: Long = STALE_AFTER_MS): Outcome? {
+    suspend fun refreshIfStale(maxAgeMs: Long = STALE_AFTER_MS): Outcome? = lock.withLock {
         val s = settings.current()
         val last = s.lastUpdated
-        if (s.lastError == null && last != null && clock() - last in 0 until maxAgeMs) return null
-        return refresh()
+        if (s.lastError == null && last != null && clock() - last in 0 until maxAgeMs) null else run()
     }
 
-    suspend fun refresh(): Outcome = lock.withLock {
+    suspend fun refresh(): Outcome = lock.withLock { run() }
+
+    /** Call with [lock] held. */
+    private suspend fun run(): Outcome {
         busy.value = true
-        try {
+        return try {
             fetchAndSave()
         } finally {
             busy.value = false

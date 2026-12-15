@@ -36,6 +36,22 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // The app is English only, so libraries' strings in other languages are left out.
+    androidResources {
+        localeFilters += listOf("en")
+    }
+
+    // Library licence and version files aren't used by the app at run time.
+    packaging {
+        resources {
+            excludes += setOf(
+                "META-INF/androidx/**/LICENSE.txt",
+                "META-INF/*.version",
+                "META-INF/version-control-info.textproto",
+            )
+        }
+    }
 }
 
 dependencies {

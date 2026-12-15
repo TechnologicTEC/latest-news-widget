@@ -11,6 +11,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import nz.morningnews.R
 import nz.morningnews.Services
+import nz.morningnews.data.Refresher
 
 /**
  * Fetches new stories in the background. Runs every few hours, and once
@@ -21,11 +22,12 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result {
         val refresher = Services.get(applicationContext).refresher
         val morning = inputData.getBoolean(KEY_MORNING, false)
-        // The morning fetch always runs; the regular one skips if the app fetched recently.
-        val outcome = if (morning) refresher.refresh() else refresher.refreshIfStale()
+        // The morning fetch skips only if stories were fetched in the last 15 minutes
+        // (say the regular fetch has just run); the regular one skips if they're under an hour old.
+        val outcome = refresher.refreshIfStale(if (morning) MORNING_FRESH_MS else Refresher.STALE_AFTER_MS)
         Log.i(
             TAG,
-            if (outcome == null) "Background fetch skipped: stories are recent"
+            if (outcome == null) "${if (morning) "Morning" else "Background"} fetch skipped: stories are recent"
             else "${if (morning) "Morning" else "Background"} fetch: ${outcome.updated.size} topics updated, ${outcome.failed.size} failed",
         )
         val nothingFetched = outcome?.allFailed == true
@@ -51,6 +53,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
     companion object {
         const val KEY_MORNING = "morning"
+        private const val MORNING_FRESH_MS = 15 * 60_000L
         const val TAG = "LatestNews"
         private const val MAX_RETRIES = 3
         private const val CHANNEL = "refresh"
