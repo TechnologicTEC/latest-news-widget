@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A page of headlines under the strip of topic colours (matches the app's header). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- topic colour strip -->
+    <path android:fillColor="#C62828" android:pathData="M30,32h8v6h-8z" />
+    <path android:fillColor="#B35400" android:pathData="M38,32h8v6h-8z" />
+    <path android:fillColor="#00796B" android:pathData="M46,32h8v6h-8z" />
+    <path android:fillColor="#1E5BD8" android:pathData="M54,32h8v6h-8z" />
+    <path android:fillColor="#2E7D32" android:pathData="M62,32h8v6h-8z" />
+    <path android:fillColor="#7B3FA0" android:pathData="M70,32h8v6h-8z" />
+    <!-- headline lines -->
+    <path android:fillColor="#1A1A1A" android:pathData="M30,46h48v7h-48z" />
+    <path android:fillColor="#1A1A1A" android:pathData="M30,58h36v5h-36z" />
+    <path android:fillColor="#5F6368" android:pathData="M30,68h48v4h-48z" />
+    <path android:fillColor="#5F6368" android:pathData="M30,76h28v4h-28z" />
+</vector>

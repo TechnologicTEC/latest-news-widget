@@ -1,0 +1,75 @@
+# Plan: Morning News Widget (Android)
+
+## Context
+One older, not-phone-confident person in NZ (Samsung Android) should wake up to fresh headlines on their home screen for the topics they care about (F1, Liam Lawson, US politics, farming, NZ politics, natural health). They glance, tap, and read, with no searching and no setup on their side. The constraints are firm: native Kotlin, free, no servers or accounts, sideloaded, and small with very little battery use. The folder `C:\Users\tanee\Documents\NewsWidget` is empty, so this is a new project. Android Studio and an SDK are installed (platforms 33/34, build-tools up to 36 rc). `gh` is logged in as TechnologicTEC, and the Figma connector works with a Full seat.
+
+## Decisions
+**From your answers**
+- **Widget:** shows only a few stories (3 on the small size, 5 or 6 on the medium) in one mixed list. The best story is at the top, and each has a topic label. A plain **"See all stories"** button opens the app, where the feed is **grouped by topic**.
+- **Region:** NZ edition (`hl=en-NZ&gl=NZ&ceid=NZ:en`) by default, with an optional per-topic region (NZ / US / UK / AU), e.g. US politics → US edition.
+- **GitHub:** a private repo. Commits and PRs carry **no Claude / Claude Code attribution** of any kind.
+
+**My calls (change any of them)**
+- **"Most relevant / popular" ranking:** Google News RSS has no popularity data, so I approximate it. Score = Google's own rank in the feed (relevance) + recency + **how many other outlets ran the same story**. That last part comes from matching similar headlines locally, so a widely covered story counts as "popular". The widget shows **at most 2 stories per topic** so one busy topic can't take it over. Ranking is pure Kotlin with unit tests.
+- **Topics** have a *name shown* ("Formula 1") and *search words* (`"Formula 1" OR F1`), which default to the name. Search words support Google's quotes / `OR` / `-exclude` operators. I'll pre-fill the 6 starter topics with tuned search words.
+- **Freshness:** `when:1d`. If a quiet topic returns fewer than 3 stories, it retries with `when:3d`.
+- **Storage (no Room):** topics and settings go in Preferences DataStore, which Glance already pulls in. Cached articles go in one small JSON file (`org.json` + `AtomicFile`, both built in), capped at 20 per topic, with anything older than 3 days dropped on every refresh.
+- **Networking:** `HttpURLConnection` + `XmlPullParser` + `org.json`. No Retrofit, OkHttp, Room, image or serialization libraries. 10 s connect / 15 s read timeouts, at most 2 topics fetched at once.
+- **Opening links:** a plain browser intent (no Custom Tabs dependency).
+- **Navigation:** 2 screens switched with simple Compose state (no Navigation library).
+- **minSdk 26** (Android 8), targetSdk latest stable. Follows the phone's font size; always light (see design decisions).
+- **Package:** `nz.morningnews` (internal id, never shown). App label: "Latest News" (see design decisions).
+
+**One challenge to the agreed approach: the morning refresh**
+WorkManager alone can't fire at a set time. If the phone sits in deep Doze overnight, the job may wait until they pick it up, which defeats the point. Instead, a light **`AlarmManager.setAndAllowWhileIdle`** alarm, ~40 min before the wake-up time, enqueues an **expedited one-time WorkManager job**. This needs no special permission, no foreground service and nothing that keeps running; the alarm only wakes a short job. Everything else stays WorkManager: a periodic refresh every 4 h (network connected, battery not low), plus a refresh when the app is opened and data is over 1 h old. A boot / time-change receiver re-arms the morning alarm.
+
+## Design decisions from the Figma review (supersede anything above)
+Figma file: https://www.figma.com/design/tHfHSMABnJJNshSPfDQX1D (page "v3 – refined").
+- **Name is time-neutral:** "Latest News" (working title; the app is opened at any time of day, not only in the morning). Used as the app label, the feed title and the widget title. The *wake-up refresh* setting keeps its name, since that is about the morning fetch.
+- **Light mode only:** the app always draws its light theme, whatever the phone's dark-mode setting. No dark styling. Large font must still work.
+- **Website icons, no article photos:** each story shows its site's icon (from `<source url>` → Google's free favicon service `https://www.google.com/s2/favicons?domain=<host>&sz=64`, ~1–2 KB, cached on disk once per site). Shown in a 64dp tile with a cream background on the right of each story. If the icon can't be fetched, the tile shows the site's first letter. No Bing feed and no photo downloads.
+- **Topic colours:** a fixed palette of red, orange, teal, blue, green and purple (plus 2 spares). Each new topic takes the next colour automatically. Colours appear on the topic heading marker and heading text in the app, and on the topic label in the widget.
+- **Widget (final, "White with colour strip"):** a thin strip of all the topic colours along the top; a white header with "Latest News", "Updated 6:12am" and a dark "See all" button that opens the app. Then a mixed list of the best-ranked stories: topic label in its colour, headline (2 lines max), "Source · 2h ago", and the website icon tile. **Small (4×2): 2 stories, no source line. Medium (4×4): 5 stories.** No refresh button on the widget.
+- **App feed (final: "Compare · Option C revised (underline)" frame in Figma):** white page; a thin strip of all the topic colours at the very top; a header with "Latest News", the date, "Updated 6:12am" and a white outlined "Refresh" button. Stories are grouped by topic, each topic in a lightly tinted panel (the topic colour's tint, rounded 20dp). Each panel has the topic name in its colour (24sp bold) with a short thick underline (56×5dp, rounded) in the same colour. Inside sit white story boxes that match the widget row: headline (20sp semibold), "Source · 2 hours ago" (16sp), and the website icon tile (64dp) on the right. "Settings" link at the bottom of the feed.
+- **Settings screens:** as in v1 (topics list with Edit, Add a topic, wake-up time card, Edit-topic dialog with region buttons, wake-up time dialog), restyled to the chosen colours.
+
+## Architecture (key files, under `app/src/main/java/nz/morningnews/`)
+- `data/NewsSource.kt`: interface `suspend fun fetch(topic: Topic): List<Article>`. Its implementation is `GoogleNewsRssSource.kt` (URL builder, region map).
+- `data/RssParser.kt`: XmlPullParser. Takes the title (with the " - Source" suffix stripped using `<source>`), link, source, pubDate (RFC 822).
+- `data/Ranker.kt`: dedupe across topics, similar-headline clustering, scoring, per-topic cap.
+- `data/ArticleStore.kt` (JSON cache) and `data/SettingsStore.kt` (DataStore: topics, regions, wake time, last-updated, last-error).
+- `data/Refresher.kt`: one entry point that fetches all topics, merges, prunes, saves, and updates the widget. A topic that fails keeps its old stories.
+- `work/RefreshWorker.kt`, `work/Scheduler.kt` (periodic, morning alarm, expedited), `work/MorningAlarmReceiver.kt`, `work/BootReceiver.kt`.
+- `ui/FeedScreen.kt`, `ui/TopicsScreen.kt` (+ edit dialog, wake-time picker), `ui/theme/`.
+- `widget/NewsWidget.kt` (Glance, `SizeMode.Responsive` with small ≈4×2 and medium ≈4×4), `widget/NewsWidgetReceiver.kt`.
+- Tests: `app/src/test/.../RssParserTest.kt`, `RankerTest.kt`, `UrlBuilderTest.kt`, with real feed XML saved as fixtures.
+- Root: `.gitignore` (keystore, `keystore.properties`, `local.properties`), `README.md`, `INSTALL.md`, `docs/plan.md` (a copy of this plan).
+
+**Dependencies (all small):** Compose BOM (material3), activity-compose, glance-appwidget + glance-material3, work-runtime-ktx, datastore-preferences, junit. R8 + `shrinkResources` on for release.
+
+## Phases and milestones (each one is testable on the phone, then committed and pushed)
+1. **Figma design** → your approval. In a new Figma file: the Feed screen (light + dark, plus a large-font variant), the Topics screen + edit-topic dialog + wake-time picker, the widget at small and medium sizes, and the "no internet, showing stories from 6:12am" state. The design rules: body 18sp+, 48dp+ targets, high contrast, plain words over icons ("See all stories", "Settings", "Remove", "Add a topic"). I'll share the link and screenshots and **wait for approval before any UI code**.
+2. **Project setup.** Install the missing SDK platform via `sdkmanager`, then build Gradle with Android Studio's bundled JBR. `git init`, create the private repo with `gh repo create --private`, first push. *Milestone: an empty "Morning News" app installs over USB.*
+3. **RSS fetch + parse + rank**, with unit tests on saved fixtures. *Milestone: `gradlew test` passes, and a debug build lists real headlines for the 6 starter topics.*
+4. **Storage.** *Milestone: turn on airplane mode, reopen the app, and the last stories still show with "from 6:12am".*
+5. **Feed screen** built to the approved design. *Milestone: grouped by topic with source + "2 hours ago"; a tap opens the browser.*
+6. **Topics + wake-time screen.** *Milestone: add, edit, remove and set a region for a topic; set the wake time; the feed follows.*
+7. **Background refresh.** *Milestone: I give you `adb` commands to force the periodic job and the morning alarm, and you check that "Updated" moves.*
+8. **Glance widget.** *Milestone: add it on the Samsung home screen at both sizes; a tap opens the story, "See all stories" opens the app, and it shows correctly in dark mode and with large font.*
+9. **Size and performance pass.** A release build (R8) and `apkanalyzer` give the APK size (target ≈2–4 MB). `adb shell dumpsys meminfo` checks RAM during and after a refresh. `dumpsys batterystats` / `dumpsys jobscheduler` confirm jobs run in seconds and nothing stays running. I report all the numbers.
+10. **Signing + INSTALL.md.** The release keystore lives outside the repo and gets backed up. INSTALL.md covers building a signed APK; installing via "Install unknown apps" or USB from Android Studio; the 2027 developer-verification note (USB keeps working, free hobbyist account as the other route); Samsung battery set to **Unrestricted** and leaving the app off the "sleeping apps" lists; adding the widget; and installing updates over the existing app with the same key.
+
+Later and optional (not v1): YouTube channel RSS videos.
+
+## Risks
+- **Google News RSS changes or blocks** (it's unofficial and its terms say personal use). Mitigations: the `NewsSource` interface, parser tests on fixtures, and a failure keeps the old stories without crashing.
+- **Samsung battery management** may kill or delay background work. Mitigations: the Unrestricted setup step in INSTALL.md, the Doze-safe morning alarm, and refresh-on-open.
+- **Overnight Doze delays.** The morning job may run up to ~15 min late. The 40-min lead time covers that.
+- **Ranking is heuristic.** "Popular" is approximated from coverage; I'll tune it on real feeds in phase 3.
+- **Redirect links** go through `news.google.com` first. That's fine in a browser but adds a short hop.
+- **Keystore loss** blocks updates, so INSTALL.md stresses backups.
+
+## Verification
+- Unit tests: `gradlew test` (parser, URL builder, ranker, pruning).
+- Manual checks on the phone after each phase (milestones above), using `adb` commands I'll give you.
+- Release checks: APK size from `apkanalyzer`, meminfo and job timings from `dumpsys`, reported with numbers. Also run offline, dark mode and largest font size on the widget and both screens.
