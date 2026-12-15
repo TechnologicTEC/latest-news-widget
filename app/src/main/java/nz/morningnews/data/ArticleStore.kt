@@ -1,6 +1,9 @@
 package nz.morningnews.data
 
 import androidx.core.util.AtomicFile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -14,6 +17,11 @@ import java.io.IOException
 class ArticleStore(private val bytes: Bytes) {
 
     constructor(file: File) : this(AtomicFileBytes(file))
+
+    private val saves = MutableStateFlow(0)
+
+    /** Goes up by one after each save, so screens know to reload. */
+    val changes: StateFlow<Int> = saves.asStateFlow()
 
     /** Where the JSON lives. On the phone it's an AtomicFile; tests use memory. */
     interface Bytes {
@@ -44,6 +52,7 @@ class ArticleStore(private val bytes: Bytes) {
             topics.put(id, JSONArray().apply { list.forEach { put(Json.articleToJson(it)) } })
         }
         bytes.write(JSONObject().put("version", 1).put("topics", topics).toString().toByteArray(Charsets.UTF_8))
+        saves.value++
     }
 }
 

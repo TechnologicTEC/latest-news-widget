@@ -110,4 +110,18 @@ class RefresherTest {
         assertEquals(2, http.urls.size) // site0 and site1, shared by all three topics
         assertNull(settings.current().lastError)
     }
+
+    @Test
+    fun `opening the app only fetches when stories are over an hour old`() = runBlocking {
+        val source = FakeSource(topics.associate { t -> t.id to listOf(a(t.id, 0)) })
+        val (refresher, settings, _) = setup(source)
+        settings.markUpdated(now - 30 * 60_000)
+        assertNull(refresher.refreshIfStale())
+        settings.markUpdated(now - 2 * hour)
+        assertNotNull(refresher.refreshIfStale())
+        assertEquals(now, settings.current().lastUpdated)
+        assertEquals(false, refresher.running.value)
+        settings.markFailed("No internet")
+        assertNotNull("retries after a failure", refresher.refreshIfStale())
+    }
 }

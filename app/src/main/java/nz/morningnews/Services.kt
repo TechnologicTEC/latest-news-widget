@@ -3,6 +3,10 @@ package nz.morningnews
 import android.content.Context
 import android.util.Xml
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import nz.morningnews.data.ArticleStore
 import nz.morningnews.data.GoogleNewsRssSource
 import nz.morningnews.data.IconCache
@@ -26,6 +30,20 @@ class Services private constructor(context: Context) {
         source = GoogleNewsRssSource(http, RssParser { Xml.newPullParser() }),
         icons = icons,
     )
+
+    /** Lives as long as the app's process, so a refresh isn't cut short by turning the phone. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Fetches new stories if the saved ones are over an hour old. */
+    fun refreshIfStale() {
+        scope.launch { refresher.refreshIfStale() }
+    }
+
+    /** Fetches new stories now (the Refresh button). */
+    fun refreshNow() {
+        if (refresher.running.value) return
+        scope.launch { refresher.refresh() }
+    }
 
     companion object {
         @Volatile private var instance: Services? = null

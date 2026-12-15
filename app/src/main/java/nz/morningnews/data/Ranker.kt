@@ -15,8 +15,11 @@ object Ranker {
 
     private const val HOUR = 3_600_000.0
 
+    /** How many stories the app shows under each topic. */
+    const val FEED_PER_TOPIC = 5
+
     /** Stories for one topic: near-duplicates folded together, best first, at most [cap]. */
-    fun forTopic(articles: List<Article>, now: Long, cap: Int = 6): List<Scored> {
+    fun forTopic(articles: List<Article>, now: Long, cap: Int = FEED_PER_TOPIC): List<Scored> {
         val unique = articles.distinctBy { it.link }
         val clusters = cluster(unique)
         return clusters

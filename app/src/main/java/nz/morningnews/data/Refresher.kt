@@ -10,6 +10,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
 /**
@@ -34,8 +37,33 @@ class Refresher(
     }
 
     private val lock = Mutex()
+    private val busy = MutableStateFlow(false)
+
+    /** True while a refresh is running, so the app can say "Getting new stories…". */
+    val running: StateFlow<Boolean> = busy.asStateFlow()
+
+    /**
+     * Refreshes only if the last good fetch is older than [maxAgeMs], there
+     * never was one, or the last try failed. Returns null when the saved
+     * stories were fresh enough.
+     */
+    suspend fun refreshIfStale(maxAgeMs: Long = STALE_AFTER_MS): Outcome? {
+        val s = settings.current()
+        val last = s.lastUpdated
+        if (s.lastError == null && last != null && clock() - last in 0 until maxAgeMs) return null
+        return refresh()
+    }
 
     suspend fun refresh(): Outcome = lock.withLock {
+        busy.value = true
+        try {
+            fetchAndSave()
+        } finally {
+            busy.value = false
+        }
+    }
+
+    private suspend fun fetchAndSave(): Outcome {
         val topics = settings.current().topics
         val gate = Semaphore(parallel)
         var lastError: Exception? = null
@@ -87,6 +115,11 @@ class Refresher(
                 // Icons are a nicety; the first letter shows instead.
             }
         }
-        outcome
+        return outcome
+    }
+
+    companion object {
+        /** Opening the app fetches again once the stories are an hour old. */
+        const val STALE_AFTER_MS = 3_600_000L
     }
 }
