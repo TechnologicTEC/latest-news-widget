@@ -11,7 +11,9 @@ confident with phones: big text, few buttons, nothing to search for.
 - Background refresh with WorkManager plus one refresh before a chosen wake-up time
 
 The full plan and design decisions are in [docs/plan.md](docs/plan.md).
-Install steps for the reader's phone will be in `INSTALL.md`.
+Making the signing key, installing on the reader's Samsung phone, the battery
+settings it needs and installing updates: see [INSTALL.md](INSTALL.md).
+Size, memory and battery measurements: [docs/performance.md](docs/performance.md).
 
 ## Building
 
@@ -21,4 +23,5 @@ Needs JDK 17+ and the Android SDK (Platform 37, Build-Tools 37).
 gradlew assembleDebug      # debug APK in app/build/outputs/apk/debug/
 gradlew test               # unit tests
 gradlew installDebug       # install on a phone connected over USB
+gradlew assembleRelease    # signed release APK (needs keystore.properties, see INSTALL.md)
 ```

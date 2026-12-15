@@ -63,6 +63,8 @@ Figma file: https://www.figma.com/design/tHfHSMABnJJNshSPfDQX1D (page "v3 – re
    *Found in phase 9* (numbers in `docs/performance.md`): the release APK is 2.15 MB (1.7 MB download) after leaving out other languages' library strings and licence files. Glance normally keeps a job, and so the phone, awake for about 45 s after every widget redraw. The widget is now drawn once with `GlanceAppWidget.compose` and handed to the home screen, so a redraw takes 0.4 s and starts no job. The 4-hourly and morning jobs could both fetch when they were due together. The freshness check now runs inside the refresh lock, and the morning job skips if stories are under 15 minutes old.
 10. **Signing + INSTALL.md.** The release keystore lives outside the repo and gets backed up. INSTALL.md covers building a signed APK; installing via "Install unknown apps" or USB from Android Studio; the 2027 developer-verification note (USB keeps working, free hobbyist account as the other route); Samsung battery set to **Unrestricted** and leaving the app off the "sleeping apps" lists; adding the widget; and installing updates over the existing app with the same key.
 
+*Done in phase 10:* `scripts/make-release-key.ps1` makes the release key once, in `Documents\LatestNews-signing` outside the repo, with a random password. It writes the git-ignored `keystore.properties` that `app/build.gradle.kts` reads; without that file, release builds are unsigned. The script refuses to run if a key already exists. On the emulator, installing the signed release over a differently signed copy fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, so INSTALL.md tells you to uninstall the test version once. Version 1.0 (versionCode 1).
+
 Later and optional (not v1): YouTube channel RSS videos.
 
 ## Risks
