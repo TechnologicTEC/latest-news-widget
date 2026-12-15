@@ -1,5 +1,11 @@
 package nz.morningnews.data
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
 /** Plain-words ages: "2 hours ago" in the app, "2h ago" in the widget. */
 object TimeAgo {
     private const val MIN = 60_000L
@@ -27,6 +33,21 @@ object TimeAgo {
             d < HOUR -> "${d / MIN}m ago"
             d < DAY -> "${d / HOUR}h ago"
             else -> "${d / DAY}d ago"
+        }
+    }
+
+    private val TIME = DateTimeFormatter.ofPattern("h:mma", Locale.ENGLISH)
+    private val DATE = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+
+    /** A clock time for "Updated 6:12am": "6:12am" today, "yesterday 6:12am", or "12 Dec 6:12am". */
+    fun clock(now: Long, then: Long, zone: ZoneId = ZoneId.systemDefault()): String {
+        val t = Instant.ofEpochMilli(then).atZone(zone)
+        val days = ChronoUnit.DAYS.between(t.toLocalDate(), Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
+        val time = TIME.format(t).lowercase(Locale.ENGLISH)
+        return when (days) {
+            0L -> time
+            1L -> "yesterday $time"
+            else -> "${DATE.format(t)} $time"
         }
     }
 }

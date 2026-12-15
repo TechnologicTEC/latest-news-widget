@@ -30,4 +30,16 @@ class TimeAgoTest {
     fun `future dates read as just now`() {
         assertEquals("just now", TimeAgo.long(now, now + hour))
     }
+
+    @Test
+    fun `clock time says the day when it isn't today`() {
+        val zone = java.time.ZoneId.of("Pacific/Auckland")
+        val at = { d: Int, h: Int, m: Int ->
+            java.time.ZonedDateTime.of(2026, 12, d, h, m, 0, 0, zone).toInstant().toEpochMilli()
+        }
+        assertEquals("6:12am", TimeAgo.clock(at(15, 9, 0), at(15, 6, 12), zone))
+        assertEquals("12:05pm", TimeAgo.clock(at(15, 13, 0), at(15, 12, 5), zone))
+        assertEquals("yesterday 9:40pm", TimeAgo.clock(at(15, 6, 0), at(14, 21, 40), zone))
+        assertEquals("12 Dec 6:12am", TimeAgo.clock(at(15, 6, 0), at(12, 6, 12), zone))
+    }
 }

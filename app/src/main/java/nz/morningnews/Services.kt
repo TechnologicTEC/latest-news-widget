@@ -1,0 +1,38 @@
+package nz.morningnews
+
+import android.content.Context
+import android.util.Xml
+import androidx.datastore.preferences.preferencesDataStore
+import nz.morningnews.data.ArticleStore
+import nz.morningnews.data.GoogleNewsRssSource
+import nz.morningnews.data.IconCache
+import nz.morningnews.data.Refresher
+import nz.morningnews.data.RssParser
+import nz.morningnews.data.SettingsStore
+import nz.morningnews.data.UrlConnectionHttp
+import java.io.File
+
+private val Context.settingsDataStore by preferencesDataStore(name = "settings")
+
+/** The app's shared pieces, made once per process and used by the app, the jobs and the widget. */
+class Services private constructor(context: Context) {
+    private val http = UrlConnectionHttp()
+    val settings = SettingsStore(context.settingsDataStore)
+    val articles = ArticleStore(File(context.filesDir, "articles.json"))
+    val icons = IconCache(File(context.filesDir, "icons"), http)
+    val refresher = Refresher(
+        settings = settings,
+        articles = articles,
+        source = GoogleNewsRssSource(http, RssParser { Xml.newPullParser() }),
+        icons = icons,
+    )
+
+    companion object {
+        @Volatile private var instance: Services? = null
+
+        fun get(context: Context): Services =
+            instance ?: synchronized(this) {
+                instance ?: Services(context.applicationContext).also { instance = it }
+            }
+    }
+}

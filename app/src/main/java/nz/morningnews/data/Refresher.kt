@@ -1,0 +1,92 @@
+package nz.morningnews.data
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+
+/**
+ * The one way stories get updated (from the app, the background job or the
+ * morning alarm): fetch every topic, at most 2 at once; merge with what's
+ * saved; drop old stories; save; then fetch any new website icons.
+ * A topic whose fetch fails keeps its saved stories.
+ */
+class Refresher(
+    private val settings: SettingsStore,
+    private val articles: ArticleStore,
+    private val source: NewsSource,
+    private val icons: IconCache?,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val parallel: Int = 2,
+) {
+
+    data class Outcome(val updated: List<String>, val failed: List<String>) {
+        /** True when nothing could be fetched, which usually means no internet. */
+        val allFailed get() = updated.isEmpty() && failed.isNotEmpty()
+    }
+
+    private val lock = Mutex()
+
+    suspend fun refresh(): Outcome = lock.withLock {
+        val topics = settings.current().topics
+        val gate = Semaphore(parallel)
+        var lastError: Exception? = null
+        val fresh: Map<String, List<Article>?> = coroutineScope {
+            topics.map { t ->
+                async {
+                    gate.withPermit {
+                        t.id to try {
+                            source.fetch(t)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            lastError = e
+                            null
+                        }
+                    }
+                }
+            }.awaitAll().toMap()
+        }
+
+        val now = clock()
+        val merged = withContext(io) {
+            val saved = CachePolicy.mergeAll(topics, articles.load(), fresh, now)
+            articles.save(saved)
+            saved
+        }
+
+        val outcome = Outcome(
+            updated = topics.filter { fresh[it.id] != null }.map { it.id },
+            failed = topics.filter { fresh[it.id] == null }.map { it.id },
+        )
+        if (outcome.updated.isNotEmpty()) {
+            settings.markUpdated(now)
+        } else if (outcome.failed.isNotEmpty()) {
+            settings.markFailed(lastError?.message ?: "Couldn't fetch stories")
+        }
+
+        if (icons != null && outcome.updated.isNotEmpty()) {
+            // Icons only for the stories the app and widget actually show.
+            val shown = topics.flatMap { t -> Ranker.forTopic(merged[t.id].orEmpty(), now) }
+                .mapNotNull { IconCache.hostOf(it.article.sourceUrl) }
+                .toSet()
+            try {
+                icons.fetchMissing(shown)
+                icons.prune(merged.values.flatten().mapNotNull { IconCache.hostOf(it.sourceUrl) }.toSet())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Icons are a nicety; the first letter shows instead.
+            }
+        }
+        outcome
+    }
+}

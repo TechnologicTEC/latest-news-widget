@@ -1,0 +1,113 @@
+package nz.morningnews.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.atomic.AtomicInteger
+
+class RefresherTest {
+
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val hour = 3_600_000L
+    private val now = 1_000 * hour
+    private val topics = listOf(Topic("f1", "F1", "F1"), Topic("farm", "Farming", "farming"), Topic("nz", "NZ", "nz"))
+
+    private fun a(topic: String, n: Int, ageHours: Long = 1) =
+        Article(topic, "$topic story$n about event$n today$n", "https://x/$topic/$n", "Src", "https://www.site$n.example/x", now - ageHours * hour, n)
+
+    /** Returns canned stories, or throws for topics listed in [failing]. Tracks how many fetches overlap. */
+    private class FakeSource(val stories: Map<String, List<Article>>, val failing: Set<String> = emptySet()) : NewsSource {
+        val active = AtomicInteger()
+        var maxActive = 0
+        override suspend fun fetch(topic: Topic): List<Article> {
+            val n = active.incrementAndGet()
+            synchronized(this) { maxActive = maxOf(maxActive, n) }
+            try {
+                delay(20)
+                if (topic.id in failing) throw IOException("No internet")
+                return stories[topic.id].orEmpty()
+            } finally {
+                active.decrementAndGet()
+            }
+        }
+    }
+
+    private class CountingHttp : Http {
+        val urls = mutableListOf<String>()
+        override fun <T> get(url: String, read: (InputStream) -> T): T {
+            synchronized(urls) { urls += url }
+            return read(byteArrayOf(1, 2, 3).inputStream())
+        }
+    }
+
+    private val settings by lazy {
+        SettingsStore(MemoryPreferences())
+            .also { runBlocking { it.setTopics(topics) } }
+    }
+    private val articles by lazy { ArticleStore(MemoryBytes()) }
+
+    private fun setup(source: NewsSource, http: Http = CountingHttp()): Triple<Refresher, SettingsStore, ArticleStore> {
+        val icons = IconCache(File(tmp.root, "icons"), http, { now }, Dispatchers.IO)
+        return Triple(Refresher(settings, articles, source, icons, { now }, Dispatchers.IO), settings, articles)
+    }
+
+    @Test
+    fun `saves every topic's stories and the time`() = runBlocking {
+        val source = FakeSource(topics.associate { t -> t.id to listOf(a(t.id, 0), a(t.id, 1)) })
+        val (refresher, settings, articles) = setup(source)
+        val outcome = refresher.refresh()
+        assertEquals(listOf("f1", "farm", "nz"), outcome.updated)
+        assertEquals(2, articles.load().getValue("farm").size)
+        assertEquals(now, settings.current().lastUpdated)
+        assertTrue("fetched ${source.maxActive} at once", source.maxActive <= 2)
+    }
+
+    @Test
+    fun `a topic that fails keeps its saved stories`() = runBlocking {
+        val (first, _, articles) = setup(FakeSource(topics.associate { t -> t.id to listOf(a(t.id, 0)) }))
+        first.refresh()
+        val (second, _, _) = setup(
+            FakeSource(topics.associate { t -> t.id to listOf(a(t.id, 5)) }, failing = setOf("farm")),
+        )
+        val outcome = second.refresh()
+        assertEquals(listOf("farm"), outcome.failed)
+        val saved = articles.load()
+        assertEquals(listOf("https://x/farm/0"), saved.getValue("farm").map { it.link })
+        assertEquals("https://x/f1/5", saved.getValue("f1").first().link)
+    }
+
+    @Test
+    fun `with no internet nothing is lost and the last good time stays`() = runBlocking {
+        val (first, settings, articles) = setup(FakeSource(topics.associate { t -> t.id to listOf(a(t.id, 0)) }))
+        first.refresh()
+        val before = articles.load()
+        val (offline, _, _) = setup(FakeSource(emptyMap(), failing = topics.map { it.id }.toSet()))
+        val outcome = offline.refresh()
+        assertTrue(outcome.allFailed)
+        assertEquals(before, articles.load())
+        assertEquals(now, settings.current().lastUpdated)
+        assertNotNull(settings.current().lastError)
+    }
+
+    @Test
+    fun `fetches each site's icon once`() = runBlocking {
+        val http = CountingHttp()
+        val source = FakeSource(topics.associate { t -> t.id to listOf(a(t.id, 0), a(t.id, 1)) })
+        val (refresher, settings, _) = setup(source, http)
+        refresher.refresh()
+        refresher.refresh()
+        assertEquals(2, http.urls.size) // site0 and site1, shared by all three topics
+        assertNull(settings.current().lastError)
+    }
+}

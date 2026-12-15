@@ -41,6 +41,7 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.datastore.preferences)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
@@ -50,4 +51,6 @@ dependencies {
     testImplementation(libs.junit)
     // A plain-Java XML pull parser, so the RSS parser can be tested off-device.
     testImplementation(libs.kxml2)
+    // Android's built-in org.json is only a stub in JVM tests; this is the real one.
+    testImplementation(libs.org.json)
 }
