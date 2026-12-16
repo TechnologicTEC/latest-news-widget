@@ -10,7 +10,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import nz.morningnews.data.AddChannelResult
 import nz.morningnews.data.ArticleStore
+import nz.morningnews.data.ChannelAdder
+import nz.morningnews.data.ChannelEditor
 import nz.morningnews.data.AtomParser
 import nz.morningnews.data.ChannelFinder
 import nz.morningnews.data.GoogleNewsRssSource
@@ -42,8 +45,7 @@ class Services private constructor(private val context: Context) {
     val thumbs = ThumbCache(File(context.filesDir, "thumbs"), http)
     private val videoSource = YouTubeRssSource(http, AtomParser { Xml.newPullParser() })
 
-    /** Turns a pasted YouTube link into a channel (Settings → Add a channel). */
-    val channelFinder = ChannelFinder(http, videoSource)
+    private val channelAdder = ChannelAdder(settings, ChannelFinder(http, videoSource)::find)
 
     val refresher = Refresher(
         settings = settings,
@@ -113,6 +115,23 @@ class Services private constructor(private val context: Context) {
             settings.setTopics(updated)
             val after = if (before == null) updated.last() else updated.first { it.id == before.id }
             if (TopicEditor.needsFetch(before, after)) refresher.refresh() else NewsWidget.updateAll(context)
+        }
+    }
+
+    /**
+     * Settings → Add a channel: finds the channel behind a pasted YouTube link
+     * and adds it, then fetches its videos. Waits for YouTube's answer.
+     */
+    suspend fun addChannel(pasted: String): AddChannelResult {
+        val result = channelAdder.add(pasted)
+        if (result is AddChannelResult.Added) scope.launch { logOutcome(refresher.refresh()) }
+        return result
+    }
+
+    fun removeChannel(id: String) {
+        scope.launch {
+            settings.setChannels(ChannelEditor.remove(settings.current().channels, id))
+            NewsWidget.updateAll(context)
         }
     }
 

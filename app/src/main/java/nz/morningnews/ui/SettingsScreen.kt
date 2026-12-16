@@ -30,12 +30,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import nz.morningnews.Services
+import nz.morningnews.data.Channel
+import nz.morningnews.data.ChannelEditor
 import nz.morningnews.data.Region
 import nz.morningnews.data.SettingsStore
 import nz.morningnews.data.TimeAgo
@@ -66,6 +69,9 @@ fun SettingsScreen(services: Services, onBack: () -> Unit) {
     // Which dialog is open: a topic id, "new" for Add a topic, or null.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var wakeOpen by rememberSaveable { mutableStateOf(false) }
+    var addingChannel by rememberSaveable { mutableStateOf(false) }
+    // The channel whose Remove was tapped, by id.
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
     val s = settings ?: return
 
     val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -101,6 +107,19 @@ fun SettingsScreen(services: Services, onBack: () -> Unit) {
                 )
             }
         }
+        item { SectionHeading("Video channels") }
+        item { Text("The newest videos from these channels show in the app and on the widget.", style = Type.meta) }
+        items(s.channels, key = { "channel:" + it.id }) { channel -> ChannelRow(channel) { removing = channel.id } }
+        item {
+            if (ChannelEditor.canAdd(s.channels)) {
+                PillButton("+  Add a channel", { addingChannel = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Filled)
+            } else {
+                Text(
+                    "You can have up to ${ChannelEditor.MAX_CHANNELS} channels. Remove one to add another.",
+                    style = Type.meta,
+                )
+            }
+        }
         item { SectionHeading("Morning refresh") }
         item { WakeCard(s.wakeMinutes) { wakeOpen = true } }
         item { LastUpdated(s, refreshing, onRefresh = services::refreshNow) }
@@ -121,6 +140,20 @@ fun SettingsScreen(services: Services, onBack: () -> Unit) {
                     services.removeTopic(t.id)
                     editing = null
                 }
+            },
+        )
+    }
+    if (addingChannel) {
+        AddChannelDialog(onDismiss = { addingChannel = false }, onAdd = services::addChannel)
+    }
+    removing?.let { id ->
+        val channel = s.channels.firstOrNull { it.id == id } ?: return@let // Already removed.
+        RemoveChannelDialog(
+            channel,
+            onDismiss = { removing = null },
+            onRemove = {
+                services.removeChannel(id)
+                removing = null
             },
         )
     }
@@ -154,6 +187,33 @@ private fun TopicRow(topic: Topic, onEdit: () -> Unit) {
             Text("${topic.query}  ·  ${topic.region.newsLabel()}", style = Type.meta)
         }
         PillButton("Edit", onEdit)
+    }
+}
+
+@Composable
+private fun ChannelRow(channel: Channel, onRemove: () -> Unit) {
+    val box = Modifier
+        .fillMaxWidth()
+        .background(Colors.surface, RoundedCornerShape(14.dp))
+        .border(1.dp, Colors.divider, RoundedCornerShape(14.dp))
+        .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp)
+    val text = @Composable { modifier: Modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(channel.name, style = Type.headline)
+            ChannelEditor.linkText(channel)?.let { Text(it, style = Type.meta) }
+        }
+    }
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        // With very large text there's no room side by side, so Remove goes underneath.
+        Column(box, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            text(Modifier)
+            PillButton("Remove", onRemove)
+        }
+    } else {
+        Row(box, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            text(Modifier.weight(1f))
+            PillButton("Remove", onRemove)
+        }
     }
 }
 

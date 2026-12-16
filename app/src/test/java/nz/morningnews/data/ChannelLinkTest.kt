@@ -77,7 +77,7 @@ class ChannelLinkTest {
     @Test
     fun `finds a channel from its page`() = runBlocking {
         val http = FakeHttp(mapOf("https://www.youtube.com/@Formula1" to """<link rel="canonical" href="https://www.youtube.com/channel/$id">"""))
-        assertEquals(Channel(id, "FORMULA 1"), finder(http).find("https://youtube.com/@Formula1?si=abc"))
+        assertEquals(Channel(id, "FORMULA 1", "@Formula1"), finder(http).find("https://youtube.com/@Formula1?si=abc"))
         assertEquals(listOf("https://www.youtube.com/@Formula1"), http.askedAsDesktop)
     }
 
@@ -90,13 +90,13 @@ class ChannelLinkTest {
                 "https://www.youtube.com/@Formula1" to """feeds/videos.xml?channel_id=$id""",
             ),
         )
-        assertEquals(Channel(id, "FORMULA 1"), finder(http).find("https://youtu.be/R4rFolPz_sc"))
+        assertEquals(Channel(id, "FORMULA 1", "@Formula1"), finder(http).find("https://youtu.be/R4rFolPz_sc"))
     }
 
     @Test
     fun `a link to the channel id needs no page`() = runBlocking {
         val http = FakeHttp(emptyMap())
-        assertEquals(Channel(id, "FORMULA 1"), finder(http).find("https://www.youtube.com/channel/$id"))
+        assertEquals(Channel(id, "FORMULA 1", null), finder(http).find("https://www.youtube.com/channel/$id"))
         assertTrue(http.asked.isEmpty() && http.askedAsDesktop.isEmpty())
     }
 

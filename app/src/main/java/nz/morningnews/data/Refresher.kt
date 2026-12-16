@@ -86,6 +86,8 @@ class Refresher(
         val topics = current.topics
         val channels = if (video != null) current.channels else emptyList()
         val gate = Semaphore(parallel)
+        // Videos have their own 2 at a time, so a slow YouTube doesn't hold up the news.
+        val videoGate = Semaphore(parallel)
         var lastError: Exception? = null
         var videoError: Exception? = null
         var fresh: Map<String, List<Article>?> = emptyMap()
@@ -107,7 +109,7 @@ class Refresher(
             }
             val videos = channels.map { c ->
                 async {
-                    gate.withPermit {
+                    videoGate.withPermit {
                         c.id to try {
                             video!!.source.fetch(c)
                         } catch (e: CancellationException) {

@@ -14,7 +14,10 @@ sealed interface ChannelLink {
     data class Id(val id: String) : ChannelLink
 
     /** A channel page without the id: youtube.com/@name, /c/name or /user/name. */
-    data class Page(val url: String) : ChannelLink
+    data class Page(val url: String) : ChannelLink {
+        /** "@name", if the page is an @ page. */
+        val handle: String? get() = url.substringAfterLast('/').takeIf { it.startsWith("@") }
+    }
 
     /** A video: the channel is whoever uploaded it. */
     data class Video(val videoId: String) : ChannelLink
@@ -105,14 +108,16 @@ class ChannelFinder(
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     suspend fun find(pasted: String): Channel? = withContext(io) {
-        val id = idOf(ChannelLink.parse(pasted), hops = 2) ?: return@withContext null
+        val (id, handle) = idOf(ChannelLink.parse(pasted), hops = 2) ?: return@withContext null
         val name = source.nameOf(id) ?: return@withContext null
-        Channel(id, name)
+        Channel(id, name, handle)
     }
 
-    private fun idOf(link: ChannelLink, hops: Int): String? = when (link) {
-        is ChannelLink.Id -> link.id
+    /** The channel's id, and its "@name" when the link had one. */
+    private fun idOf(link: ChannelLink, hops: Int): Pair<String, String?>? = when (link) {
+        is ChannelLink.Id -> link.id to null
         is ChannelLink.Page -> notFoundIsNull { http.getAsDesktop(link.url) { ChannelLink.idFromPage(it) } }
+            ?.let { it to link.handle }
         is ChannelLink.Video -> if (hops == 0) null else {
             // YouTube's oEmbed answer is small and names the uploader's page.
             val watch = "https://www.youtube.com/watch?v=${link.videoId}"

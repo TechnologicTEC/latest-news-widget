@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,6 +37,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.launch
+import nz.morningnews.data.AddChannelResult
+import nz.morningnews.data.Channel
+import nz.morningnews.data.ChannelEditor
 import nz.morningnews.data.Region
 import nz.morningnews.data.Topic
 import nz.morningnews.data.WakeTime
@@ -201,6 +206,68 @@ fun WakeTimeDialog(minutes: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
                 },
                 kind = ButtonKind.Filled,
             )
+        }
+    }
+}
+
+/**
+ * Add a video channel (Figma v4 "Add a channel"): paste a link from YouTube's
+ * Share button. [onAdd] asks YouTube and adds it; the dialog closes once it's
+ * added, or says what went wrong.
+ */
+@Composable
+fun AddChannelDialog(onDismiss: () -> Unit, onAdd: suspend (String) -> AddChannelResult) {
+    val link = rememberTextFieldState()
+    var checking by rememberSaveable { mutableStateOf(false) }
+    var problem by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(link.text) { if (!checking) problem = null }
+
+    AppDialog(onDismiss) {
+        DialogTitle("Add a channel")
+        Text("On YouTube, open the channel, tap Share, then Copy link. Paste the link here.", style = Type.body)
+        LabeledField("Channel link", link, placeholder = "e.g. youtube.com/@Formula1", capitalize = false, wrap = true)
+        problem?.let { Text(it, style = Type.body, color = Colors.danger) }
+        DialogActions {
+            PillButton("Cancel", onDismiss)
+            PillButton(
+                if (checking) "Checking…" else "Add",
+                {
+                    checking = true
+                    problem = null
+                    scope.launch {
+                        val result = try {
+                            onAdd(link.text.toString())
+                        } finally {
+                            checking = false
+                        }
+                        when (result) {
+                            is AddChannelResult.Added -> onDismiss()
+                            is AddChannelResult.AlreadyThere -> problem = "“${result.channel.name}” is already in your list."
+                            AddChannelResult.NotFound -> problem =
+                                "Couldn't find a YouTube channel at that link. Check the link, or try the channel's Share button again."
+                            AddChannelResult.Offline -> problem = "No internet right now. Please try again once you're back online."
+                            AddChannelResult.Full -> problem =
+                                "You can have up to ${ChannelEditor.MAX_CHANNELS} channels. Remove one to add another."
+                        }
+                    }
+                },
+                kind = ButtonKind.Filled,
+                enabled = !checking && link.text.isNotBlank(),
+            )
+        }
+    }
+}
+
+/** Remove a video channel, after asking (Figma v4 "Remove a channel"). */
+@Composable
+fun RemoveChannelDialog(channel: Channel, onDismiss: () -> Unit, onRemove: () -> Unit) {
+    AppDialog(onDismiss) {
+        DialogTitle("Remove channel")
+        Text("Remove “${channel.name}”? Its videos will no longer show.", style = Type.body)
+        DialogActions {
+            PillButton("Cancel", onDismiss)
+            PillButton("Remove", onRemove, kind = ButtonKind.Danger)
         }
     }
 }

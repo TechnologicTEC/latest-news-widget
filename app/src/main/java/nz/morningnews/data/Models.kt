@@ -49,8 +49,11 @@ object StarterTopics {
     )
 }
 
-/** A YouTube channel the reader watches. [id] is YouTube's channel id ("UC" + 22 characters). */
-data class Channel(val id: String, val name: String)
+/**
+ * A YouTube channel the reader watches. [id] is YouTube's channel id ("UC" +
+ * 22 characters); [handle] is its "@name", when known, to show in Settings.
+ */
+data class Channel(val id: String, val name: String, val handle: String? = null)
 
 /**
  * One video as stored and shown. [views] is YouTube's view count when fetched;
@@ -69,13 +72,23 @@ data class Video(
     val link: String get() = "https://www.youtube.com/watch?v=$videoId"
 }
 
-/**
- * The channels the app starts with. These are stand-ins for testing until
- * the reader's own list is set; they can be changed in Settings.
- */
+/** The channels the reader watches, found on YouTube on 16 December 2026. They can be changed in Settings. */
 object StarterChannels {
     val all = listOf(
-        Channel("UCB_qr75-ydFVKSF9Dmo6izg", "FORMULA 1"),
-        Channel("UCxPAYgO8OpFev3PUTKbsxNw", "1News"),
+        Channel("UCO9GUoLUa4bzb41vcrzX8BA", "Mark's Cosmic Adventures", "@MarksCosmicAdventures"),
+        Channel("UCsoVZ8kP_AiWaI6P0WFwlDQ", "FORMULA NATION", "@FORMULA.NATION"),
+        Channel("UC3sE-OIzExkhKVJK35YL_0A", "Rich Does Politics", "@RichDoesPolitics"),
+        Channel("UCwGU9v8IXLangFRsJRK_3lw", "The Ground Effect F1", "@TheGroundEffectF1"),
+        Channel("UCU56G7ZKkB7xkua6EhMz5dg", "Visa Cash App RB F1 Team", "@VisaCashAppRB"),
+        Channel("UCKXm93J-6YEUEBs8WlLagrA", "LawVS", "@LawVS"),
+        // Sky News Australia, renamed News24.
+        Channel("UCO0akufu9MOzyz3nvGIXAAw", "News24", "@news24"),
+        Channel("UCB_qr75-ydFVKSF9Dmo6izg", "FORMULA 1", "@Formula1"),
+        Channel("UCL7CET6UI4bqIyliKEfruLA", "Englishman In NY", "@Englishman-In-NewYork"),
+        Channel("UCmk6ZFMy1CT80orXca4tKew", "The Financial Express", "@FinancialExpress"),
+        Channel("UCxkBlK_PMsW2SROFPNHnoUQ", "RJ Talks", "@RJTalksTV"),
+        Channel("UCwMkOYmbbt_7NCb_jpmdXsQ", "Doug In Exile", "@douginexile"),
+        Channel("UCWM3hAGXUIgqsdEkTeUxATA", "MattMorseTV", "@MattMorseTV"),
+        Channel("UC7qUL2EsTHpNcgsz7woW9Iw", "Promethean Updates", "@PrometheanAction"),
     )
 }

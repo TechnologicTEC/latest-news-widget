@@ -56,14 +56,20 @@ object Json {
 
     fun channelsToString(channels: List<Channel>): String =
         JSONArray().apply {
-            channels.forEach { c -> put(JSONObject().put("id", c.id).put("name", c.name)) }
+            channels.forEach { c ->
+                put(JSONObject().put("id", c.id).put("name", c.name).put("handle", c.handle ?: JSONObject.NULL))
+            }
         }.toString()
 
     fun channelsFromString(text: String): List<Channel> {
         val arr = JSONArray(text)
         return (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
-            Channel(id = o.getString("id"), name = o.getString("name"))
+            Channel(
+                id = o.getString("id"),
+                name = o.getString("name"),
+                handle = if (o.isNull("handle")) null else o.optString("handle").ifEmpty { null },
+            )
         }
     }
 
