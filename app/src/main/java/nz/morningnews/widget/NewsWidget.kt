@@ -63,8 +63,10 @@ import nz.morningnews.ui.theme.TopicColors
 /**
  * The home-screen widget (Figma "Home screen · White with colour strip"):
  * a strip of topic colours, a white header with "See all", then the best
- * stories. Small (4×2) shows 2 stories, medium (4×4) shows 5 with their source.
- * Always light. Tapping a story opens it in the browser.
+ * stories with the best videos mixed in (Figma "Widget · 1"). Small (4×2)
+ * shows a story and a video; medium (4×4) shows 4 stories and 2 videos with
+ * their source. With no videos it's 2 and 5 stories. Always light. Tapping a
+ * story opens it in the browser, a video in the YouTube app.
  *
  * Every redraw is one-off ([updateAll]): the widget is drawn once and handed
  * to the home screen. Glance's usual way keeps a background job (and so the
@@ -75,7 +77,7 @@ class NewsWidget : GlanceAppWidget() {
 
     override val sizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM))
 
-    /** What one render needs: the model, and a tile picture for each row. */
+    /** What one render needs: the model, and a tile (or video) picture for each row, by link. */
     private class Data(val model: WidgetModel, val tiles: Map<String, Bitmap>)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -85,9 +87,20 @@ class NewsWidget : GlanceAppWidget() {
 
     private suspend fun load(context: Context): Data = withContext(Dispatchers.IO) {
         val services = Services.get(context)
-        val model = WidgetModel.build(services.settings.current(), services.articles.load(), System.currentTimeMillis())
-        val tiles = model.rows.associate { row ->
-            row.link to SiteIcons.draw(context, row.host?.let(services.icons::file), row.letter)
+        val model = WidgetModel.build(
+            services.settings.current(),
+            services.articles.load(),
+            System.currentTimeMillis(),
+            savedVideos = services.videos.load(),
+        )
+        // Only the rows either size shows: each picture is sent to the home screen.
+        val shown = (model.rows(small = false) + model.rows(small = true)).distinctBy { it.link }
+        val tiles = shown.associate { row ->
+            row.link to if (row.videoId != null) {
+                VideoPictures.draw(context, services.thumbs.file(row.videoId))
+            } else {
+                SiteIcons.draw(context, row.host?.let(services.icons::file), row.letter)
+            }
         }
         Data(model, tiles)
     }
@@ -96,7 +109,7 @@ class NewsWidget : GlanceAppWidget() {
     private fun Content(data: Data) {
         val small = LocalSize.current.height < MEDIUM.height
         val model = data.model
-        val rows = model.rows.take(if (small) WidgetModel.SMALL_COUNT else WidgetModel.MEDIUM_COUNT)
+        val rows = model.rows(small)
         // The outer box is the thin outline: it shows 1.5dp around the white card.
         Box(
             GlanceModifier.fillMaxSize()
@@ -127,7 +140,7 @@ class NewsWidget : GlanceAppWidget() {
                 )
             } else {
                 // No side padding on the list itself, so its scroll bar runs along the card's edge
-                // instead of over the website icons. Each story pads itself.
+                // instead of over the website icons. Each row pads itself.
                 LazyColumn(GlanceModifier.fillMaxSize().padding(bottom = 4.dp)) {
                     itemsIndexed(rows, itemId = { i, _ -> i.toLong() }) { i, row ->
                         Story(row, data.tiles[row.link], small, last = i == rows.lastIndex)
@@ -193,7 +206,7 @@ class NewsWidget : GlanceAppWidget() {
                     Text(
                         row.topic,
                         style = TextStyle(
-                            color = color(TopicColors.of(row.colorIndex).strong),
+                            color = color(if (row.isVideo) Colors.text else TopicColors.of(row.colorIndex).strong),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                         ),
@@ -211,21 +224,41 @@ class NewsWidget : GlanceAppWidget() {
                     }
                 }
                 Spacer(GlanceModifier.width(10.dp))
-                val tileSize = if (small) 40.dp else 44.dp
-                Box(
-                    GlanceModifier.size(tileSize).background(ImageProvider(R.drawable.widget_tile)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (tile != null) {
-                        Image(
-                            ImageProvider(tile),
-                            contentDescription = null,
-                            modifier = GlanceModifier.size(if (small) 24.dp else 26.dp),
-                        )
-                    }
+                if (row.isVideo) {
+                    VideoPicture(tile)
+                } else {
+                    SiteTile(tile, small)
                 }
             }
             if (!last) Divider()
+        }
+    }
+
+    /** The video's picture, already rounded and with its play mark (see [VideoPictures]). */
+    @Composable
+    private fun VideoPicture(picture: Bitmap?) {
+        val size = GlanceModifier.size(VideoPictures.WIDTH_DP.dp, VideoPictures.HEIGHT_DP.dp)
+        if (picture != null) {
+            Image(ImageProvider(picture), contentDescription = null, modifier = size)
+        } else {
+            Spacer(size)
+        }
+    }
+
+    @Composable
+    private fun SiteTile(tile: Bitmap?, small: Boolean) {
+        val tileSize = if (small) 40.dp else 44.dp
+        Box(
+            GlanceModifier.size(tileSize).background(ImageProvider(R.drawable.widget_tile)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (tile != null) {
+                Image(
+                    ImageProvider(tile),
+                    contentDescription = null,
+                    modifier = GlanceModifier.size(if (small) 24.dp else 26.dp),
+                )
+            }
         }
     }
 
@@ -235,10 +268,10 @@ class NewsWidget : GlanceAppWidget() {
     }
 
     companion object {
-        /** The 4×2 size and up: 2 stories, no source line. */
+        /** The 4×2 size and up: a story and a video (or 2 stories), no source line. */
         val SMALL = DpSize(180.dp, 100.dp)
 
-        /** The 4×4 size and up: 5 stories with their source. */
+        /** The 4×4 size and up: 4 stories and 2 videos (or 5 stories) with their source. */
         val MEDIUM = DpSize(180.dp, 280.dp)
 
         private fun color(c: Color) = ColorProvider(c)
