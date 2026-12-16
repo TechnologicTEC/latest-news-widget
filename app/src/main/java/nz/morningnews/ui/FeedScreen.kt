@@ -100,7 +100,7 @@ fun FeedScreen(services: Services, onSettings: (() -> Unit)? = null) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = WindowInsets.navigationBars.add(WindowInsets(bottom = 24.dp)).asPaddingValues(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             item(key = "header") {
                 Header(model.date, model.status, refreshing, onRefresh = services::refreshNow)
@@ -133,7 +133,7 @@ private fun Header(date: String, status: String, refreshing: Boolean, onRefresh:
             if (status.isNotEmpty()) Text(status, style = Type.meta)
         }
     }
-    val padding = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)
+    val padding = Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 4.dp)
     if (LocalDensity.current.fontScale >= 1.5f) {
         // With very large text there's no room side by side, so Refresh goes underneath.
         Column(padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -175,7 +175,7 @@ private fun Notice(text: String) {
         style = Type.body,
         color = Colors.noticeText,
         modifier = Modifier
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 22.dp)
             .fillMaxWidth()
             .background(Colors.noticeBg, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -193,12 +193,12 @@ private fun TopicPanel(
     val color = TopicColors.of(section.topic.colorIndex)
     Column(
         Modifier
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 22.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(color.tint)
-            .padding(start = 10.dp, end = 10.dp, top = 12.dp, bottom = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Column(
             Modifier.padding(start = 4.dp, end = 4.dp, bottom = 2.dp),

@@ -126,7 +126,9 @@ class NewsWidget : GlanceAppWidget() {
                     style = TextStyle(color = color(Colors.text), fontSize = 15.sp),
                 )
             } else {
-                LazyColumn(GlanceModifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 4.dp)) {
+                // No side padding on the list itself, so its scroll bar runs along the card's edge
+                // instead of over the website icons. Each story pads itself.
+                LazyColumn(GlanceModifier.fillMaxSize().padding(bottom = 4.dp)) {
                     itemsIndexed(rows, itemId = { i, _ -> i.toLong() }) { i, row ->
                         Story(row, data.tiles[row.link], small, last = i == rows.lastIndex)
                     }
@@ -182,7 +184,7 @@ class NewsWidget : GlanceAppWidget() {
     @Composable
     private fun Story(row: WidgetModel.Row, tile: Bitmap?, small: Boolean, last: Boolean) {
         val open = Intent(Intent.ACTION_VIEW, Uri.parse(row.link))
-        Column(GlanceModifier.fillMaxWidth().clickable(actionStartActivity(open))) {
+        Column(GlanceModifier.fillMaxWidth().clickable(actionStartActivity(open)).padding(start = 12.dp, end = 14.dp)) {
             Row(
                 GlanceModifier.fillMaxWidth().padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
