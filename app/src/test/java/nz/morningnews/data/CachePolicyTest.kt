@@ -60,4 +60,12 @@ class CachePolicyTest {
         assertEquals(1, merged.getValue("f1").size)
         assertTrue(merged.getValue("new").isEmpty())
     }
+
+    @Test
+    fun `saved formula1_com stories are removed, even when a fetch fails`() {
+        val f1 = a(1, 2).copy(sourceUrl = "https://www.formula1.com")
+        val other = a(2, 2).copy(sourceUrl = "https://speedcafe.com")
+        assertEquals(listOf("https://x/3", "https://x/2"), CachePolicy.merge(listOf(f1, other), listOf(a(3, 1)), now).map { it.link })
+        assertEquals(listOf("https://x/2"), CachePolicy.merge(listOf(f1, other), null, now).map { it.link })
+    }
 }

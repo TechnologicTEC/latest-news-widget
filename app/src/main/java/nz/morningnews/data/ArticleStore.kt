@@ -89,10 +89,12 @@ object CachePolicy {
      * [fresh] is null when the fetch failed: the saved stories are kept (minus old ones).
      * Otherwise the fetched stories come first in their feed order, then saved stories
      * the fetch didn't return, newest first. Stories older than 3 days are dropped,
-     * and so are undated saved stories once a fetch has worked.
+     * and so are undated saved stories once a fetch has worked. Stories from
+     * [SkippedSites] saved before they were left out are dropped too.
      */
     fun merge(old: List<Article>, fresh: List<Article>?, now: Long): List<Article> {
-        fun recent(a: Article) = a.publishedAt == null || now - a.publishedAt <= MAX_AGE_MS
+        fun recent(a: Article) =
+            (a.publishedAt == null || now - a.publishedAt <= MAX_AGE_MS) && !SkippedSites.has(a.sourceUrl)
         if (fresh == null) return old.filter(::recent).take(MAX_PER_TOPIC)
 
         val newOnes = fresh.filter(::recent).distinctBy { it.link }

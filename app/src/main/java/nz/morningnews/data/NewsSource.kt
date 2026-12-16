@@ -60,6 +60,23 @@ class UrlConnectionHttp(
     }
 }
 
+/**
+ * Websites whose stories are left out. Google News dates a story by when it
+ * last saw the page change, and formula1.com keeps updating old pages (race
+ * time guides, "Why the Canadian Grand Prix is special"), so months-old pages
+ * showed as "3h ago". Its real news is reported by the other F1 sites too.
+ * They're dropped after fetching: adding "-site:formula1.com" to the search
+ * made Google fill it with Facebook and TikTok posts instead.
+ */
+object SkippedSites {
+    val hosts = setOf("formula1.com")
+
+    fun has(sourceUrl: String?): Boolean {
+        val host = IconCache.hostOf(sourceUrl) ?: return false
+        return hosts.any { host == it || host.endsWith(".$it") }
+    }
+}
+
 object GoogleNewsUrl {
     fun build(topic: Topic, window: String): String {
         val q = URLEncoder.encode("${topic.query.trim()} when:$window", "UTF-8")
@@ -70,7 +87,7 @@ object GoogleNewsUrl {
 
 /**
  * Google News RSS search. Asks for the last day; if a quiet topic returns fewer
- * than [minResults] stories, asks again for the last 3 days.
+ * than [minResults] stories (not counting [SkippedSites]), asks again for the last 3 days.
  */
 class GoogleNewsRssSource(
     private val http: Http,
@@ -92,5 +109,5 @@ class GoogleNewsRssSource(
     }
 
     private fun load(topic: Topic, window: String): List<RssParser.Item> =
-        http.get(GoogleNewsUrl.build(topic, window)) { parser.parse(it) }
+        http.get(GoogleNewsUrl.build(topic, window)) { parser.parse(it) }.filterNot { SkippedSites.has(it.sourceUrl) }
 }
