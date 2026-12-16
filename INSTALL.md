@@ -49,8 +49,20 @@ This keeps working after Google's 2027 changes (see below).
 1. On the phone, turn on USB debugging (once):
    1. Open **Settings → About phone → Software information** and tap **Build number** 7 times. It says "Developer mode has been turned on".
    2. Go back to **Settings**. Near the bottom, open **Developer options** and turn on **USB debugging**.
-2. Connect the phone to the PC with a USB cable. On the phone, tap **Allow** when it asks "Allow USB debugging?" (tick "Always allow from this computer").
-3. On the PC:
+2. On the PC, install Samsung's **Android USB Driver for Windows** (once) from https://developer.samsung.com/android-usb-driver. Without it Windows often can't talk to a Samsung phone over USB.
+3. Connect the phone to the PC with a USB cable that carries data. Many USB-C cables only charge; the one that came with the phone is a safe choice. Plug it straight into the PC, not into a hub.
+4. With the phone unlocked, swipe down from the top of the screen, tap the USB notification ("Charging this phone via USB") and choose **Transferring files**.
+5. Check that the PC can see the phone:
+
+   ```powershell
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" devices -l
+   ```
+
+   - **Your phone is listed with `device`:** go on to the next step.
+   - **It says `unauthorized`:** on the phone, tap **Allow** where it asks "Allow USB debugging?" (tick "Always allow from this computer"), then run the check again.
+   - **Nothing is listed:** check steps 2 to 4. If that doesn't help, on the phone open **Settings → Developer options → Revoke USB debugging authorisations**, unplug the cable, plug it back in and run the check again.
+   - **A line starting `emulator-` is listed:** that's an Android test phone running on the PC, not your phone. Close it (or close Android Studio) first, or the app is installed there instead.
+6. On the PC:
 
    ```powershell
    & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r app\build\outputs\apk\release\app-release.apk
@@ -86,8 +98,10 @@ Samsung phones are strict about apps working in the background. Without these se
 2. **Keep it off the sleeping-apps lists.**
    1. Open **Settings → Battery → Background usage limits**. On older phones it's under **Settings → Battery and device care → Battery → Background usage limits**.
    2. Open **Sleeping apps** and **Deep sleeping apps**. If Latest News is in either list, select it and remove it.
-   3. Open **Never auto sleeping apps** (or **Never sleeping apps**), tap **+** and add **Latest News**.
+   3. You don't need to add it to **Never auto sleeping apps** (or **Never sleeping apps**). Because the battery is set to Unrestricted, it isn't offered under **+** there, and that's fine: Unrestricted already lets it run in the background.
 3. **Don't pause it when unused.** **Settings → Apps → Latest News**, turn off **Pause app activity if unused** (or **Remove permissions if app is unused**).
+
+Now and then, check the battery setting is still **Unrestricted**. Some Samsung phones switch it back to Optimised on their own.
 
 Also check **Settings → Apps → Latest News → Mobile data → Allow background data usage** is on, so it can fetch on mobile data when Wi-Fi is off.
 
