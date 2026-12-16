@@ -77,9 +77,9 @@ fun SettingsScreen(services: Services, onBack: () -> Unit) {
             .background(Colors.surface)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
         contentPadding = PaddingValues(
-            start = insets.calculateStartPadding(dir) + 20.dp,
-            end = insets.calculateEndPadding(dir) + 20.dp,
-            top = 20.dp,
+            start = insets.calculateStartPadding(dir) + 16.dp,
+            end = insets.calculateEndPadding(dir) + 16.dp,
+            top = 16.dp,
             bottom = insets.calculateBottomPadding() + 32.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -145,7 +145,7 @@ private fun TopicRow(topic: Topic, onEdit: () -> Unit) {
             .fillMaxWidth()
             .background(Colors.surface, RoundedCornerShape(14.dp))
             .border(1.dp, Colors.divider, RoundedCornerShape(14.dp))
-            .padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+            .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -164,7 +164,7 @@ private fun WakeCard(minutes: Int, onChange: () -> Unit) {
             .fillMaxWidth()
             .background(Colors.surface, RoundedCornerShape(14.dp))
             .border(1.dp, Colors.divider, RoundedCornerShape(14.dp))
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("New stories are fetched just before this time each morning.", style = Type.body)

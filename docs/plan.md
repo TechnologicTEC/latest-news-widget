@@ -65,6 +65,16 @@ Figma file: https://www.figma.com/design/tHfHSMABnJJNshSPfDQX1D (page "v3 – re
 
 *Done in phase 10:* `scripts/make-release-key.ps1` makes the release key once, in `Documents\LatestNews-signing` outside the repo, with a random password. It writes the git-ignored `keystore.properties` that `app/build.gradle.kts` reads; without that file, release builds are unsigned. The script refuses to run if a key already exists. On the emulator, installing the signed release over a differently signed copy fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, so INSTALL.md tells you to uninstall the test version once. Version 1.0 (versionCode 1).
 
+## Version 1.0 is out; version 1.1 is next
+
+*Version 1.0 (16 December 2026) went well.* The signed release installed on the reader's Samsung over USB, the Samsung battery settings were done, and the widget is on the home screen. Two lessons went into INSTALL.md: check `adb devices -l` first (an emulator left running on the PC had taken the install), and an app set to Unrestricted is never offered in Samsung's "Never auto sleeping apps" list, which is fine.
+
+*Version 1.1 (versionCode 2): smaller and tidier.* On the phone everything looked too big: the 4x4 widget showed about 2.5 stories and the app screen about 2. The phone it's for is a Galaxy A35 (1080 x 2340, density 450 dpi, about 384 x 832 dp), and there's now an emulator of it: `GalaxyA35` in Android Studio's Device Manager. Changes:
+- App text: title 30 to 24sp, headlines 20 to 16sp, body 18 to 16sp, topic names 24 to 19sp, small print 16 to 14sp, buttons 20 to 16sp. Buttons and text boxes are 48dp tall (were 56dp), website tiles 48dp (were 64dp), and the gaps and panel padding are smaller.
+- Widget text: headlines 18 to 15sp, topic labels 14 to 11sp, source line 14 to 12sp, "See all" 18 to 14sp; website tiles 44dp (were 64dp).
+- The widget has a thin warm-grey outline (1.5dp) so it stands out on light wallpapers.
+- On the A35 emulator the app now shows 5 stories per screen (was 2) and the 4x4 widget about 3.5 (was 2.5). Text sizes are still in sp, so they grow with the phone's font size setting.
+
 Later and optional (not v1): YouTube channel RSS videos.
 
 ## Risks

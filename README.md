@@ -3,7 +3,7 @@
 A small Android app and home-screen widget that shows the latest headlines for a
 handful of chosen topics (Formula 1, NZ politics, farming, ...), so they are
 already waiting when the phone is picked up. Built for one reader who is not
-confident with phones: big text, few buttons, nothing to search for.
+confident with phones: clear text, few buttons, nothing to search for.
 
 - Native Kotlin, Jetpack Compose (app) and Jetpack Glance (widget)
 - Headlines from Google News RSS search feeds; website icons from Google's favicon service

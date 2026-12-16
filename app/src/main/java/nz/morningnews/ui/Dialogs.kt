@@ -52,11 +52,11 @@ private fun AppDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.()
                 .imePadding()
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(Colors.surface)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )
     }
@@ -157,7 +157,7 @@ fun WakeTimeDialog(minutes: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
     var pm by rememberSaveable { mutableStateOf(start.pm) }
     var showError by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(hour.text, minute.text) { showError = false }
-    val big = Type.screenTitle.copy(fontSize = 40.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold)
+    val big = Type.screenTitle.copy(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
 
     AppDialog(onDismiss) {
         DialogTitle("Wake-up time")
@@ -169,14 +169,14 @@ fun WakeTimeDialog(minutes: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
         ) {
             InputBox(
                 hour,
-                Modifier.widthIn(min = 96.dp, max = 120.dp).heightIn(min = 80.dp),
+                Modifier.widthIn(min = 84.dp, max = 104.dp).heightIn(min = 64.dp),
                 keyboardType = KeyboardType.Number, capitalize = false, textAlign = TextAlign.Center, style = big,
                 inputTransformation = clockDigits(12),
             )
             Text(":", style = big)
             InputBox(
                 minute,
-                Modifier.widthIn(min = 96.dp, max = 120.dp).heightIn(min = 80.dp),
+                Modifier.widthIn(min = 84.dp, max = 104.dp).heightIn(min = 64.dp),
                 keyboardType = KeyboardType.Number, capitalize = false, textAlign = TextAlign.Center, style = big,
                 inputTransformation = clockDigits(59),
             )

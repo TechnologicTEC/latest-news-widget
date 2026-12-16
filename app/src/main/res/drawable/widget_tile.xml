@@ -2,5 +2,5 @@
 <!-- The cream tile behind each website icon. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="#FFF5F2ED" />
-    <corners android:radius="12dp" />
+    <corners android:radius="10dp" />
 </shape>

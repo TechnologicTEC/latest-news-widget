@@ -97,10 +97,23 @@ class NewsWidget : GlanceAppWidget() {
         val small = LocalSize.current.height < MEDIUM.height
         val model = data.model
         val rows = model.rows.take(if (small) WidgetModel.SMALL_COUNT else WidgetModel.MEDIUM_COUNT)
-        Column(
+        // The outer box is the thin outline: it shows 1.5dp around the white card.
+        Box(
             GlanceModifier.fillMaxSize()
                 .appWidgetBackground()
-                .cornerRadius(26.dp)
+                .cornerRadius(20.dp)
+                .background(ImageProvider(R.drawable.widget_outline))
+                .padding(1.5.dp),
+        ) {
+            Card(data, model, rows, small)
+        }
+    }
+
+    @Composable
+    private fun Card(data: Data, model: WidgetModel, rows: List<WidgetModel.Row>, small: Boolean) {
+        Column(
+            GlanceModifier.fillMaxSize()
+                .cornerRadius(18.5.dp)
                 .background(ImageProvider(R.drawable.widget_background)),
         ) {
             Strip(model.strip)
@@ -109,11 +122,11 @@ class NewsWidget : GlanceAppWidget() {
             if (rows.isEmpty()) {
                 Text(
                     model.emptyText.orEmpty(),
-                    modifier = GlanceModifier.fillMaxWidth().padding(16.dp),
-                    style = TextStyle(color = color(Colors.text), fontSize = 18.sp),
+                    modifier = GlanceModifier.fillMaxWidth().padding(14.dp),
+                    style = TextStyle(color = color(Colors.text), fontSize = 15.sp),
                 )
             } else {
-                LazyColumn(GlanceModifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 6.dp)) {
+                LazyColumn(GlanceModifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 0.dp, bottom = 4.dp)) {
                     itemsIndexed(rows, itemId = { i, _ -> i.toLong() }) { i, row ->
                         Story(row, data.tiles[row.link], small, last = i == rows.lastIndex)
                     }
@@ -134,32 +147,32 @@ class NewsWidget : GlanceAppWidget() {
     @Composable
     private fun Header(status: String) {
         Row(
-            GlanceModifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+            GlanceModifier.fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(GlanceModifier.defaultWeight()) {
                 Text(
                     "Latest News",
-                    style = TextStyle(color = color(Colors.text), fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                    style = TextStyle(color = color(Colors.text), fontSize = 16.sp, fontWeight = FontWeight.Bold),
                     maxLines = 1,
                 )
                 if (status.isNotEmpty()) {
                     // Up to 3 lines, so the time still shows at the largest font size.
-                    Text(status, style = TextStyle(color = color(Colors.textMuted), fontSize = 14.sp), maxLines = 3)
+                    Text(status, style = TextStyle(color = color(Colors.textMuted), fontSize = 12.sp), maxLines = 3)
                 }
             }
-            Spacer(GlanceModifier.width(10.dp))
+            Spacer(GlanceModifier.width(8.dp))
             Box(
                 GlanceModifier
                     .background(ImageProvider(R.drawable.widget_button))
-                    .cornerRadius(28.dp)
-                    .padding(horizontal = 22.dp, vertical = 14.dp)
+                    .cornerRadius(20.dp)
+                    .padding(horizontal = 16.dp, vertical = 9.dp)
                     .clickable(actionStartActivity<MainActivity>()),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     "See all",
-                    style = TextStyle(color = color(Color.White), fontSize = 18.sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(color = color(Color.White), fontSize = 14.sp, fontWeight = FontWeight.Medium),
                     maxLines = 1,
                 )
             }
@@ -171,7 +184,7 @@ class NewsWidget : GlanceAppWidget() {
         val open = Intent(Intent.ACTION_VIEW, Uri.parse(row.link))
         Column(GlanceModifier.fillMaxWidth().clickable(actionStartActivity(open))) {
             Row(
-                GlanceModifier.fillMaxWidth().padding(vertical = 10.dp),
+                GlanceModifier.fillMaxWidth().padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(GlanceModifier.defaultWeight()) {
@@ -179,24 +192,24 @@ class NewsWidget : GlanceAppWidget() {
                         row.topic,
                         style = TextStyle(
                             color = color(TopicColors.of(row.colorIndex).strong),
-                            fontSize = 14.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                         ),
                         maxLines = 1,
                     )
-                    Spacer(GlanceModifier.height(2.dp))
+                    Spacer(GlanceModifier.height(1.dp))
                     Text(
                         row.title,
-                        style = TextStyle(color = color(Colors.text), fontSize = 18.sp, fontWeight = FontWeight.Medium),
+                        style = TextStyle(color = color(Colors.text), fontSize = 15.sp, fontWeight = FontWeight.Medium),
                         maxLines = 2,
                     )
                     if (!small) {
-                        Spacer(GlanceModifier.height(2.dp))
-                        Text(row.meta, style = TextStyle(color = color(Colors.textMuted), fontSize = 14.sp), maxLines = 1)
+                        Spacer(GlanceModifier.height(1.dp))
+                        Text(row.meta, style = TextStyle(color = color(Colors.textMuted), fontSize = 12.sp), maxLines = 1)
                     }
                 }
-                Spacer(GlanceModifier.width(12.dp))
-                val tileSize = if (small) 56.dp else 64.dp
+                Spacer(GlanceModifier.width(10.dp))
+                val tileSize = if (small) 40.dp else 44.dp
                 Box(
                     GlanceModifier.size(tileSize).background(ImageProvider(R.drawable.widget_tile)),
                     contentAlignment = Alignment.Center,
@@ -205,7 +218,7 @@ class NewsWidget : GlanceAppWidget() {
                         Image(
                             ImageProvider(tile),
                             contentDescription = null,
-                            modifier = GlanceModifier.size(if (small) 31.dp else 36.dp),
+                            modifier = GlanceModifier.size(if (small) 24.dp else 26.dp),
                         )
                     }
                 }

@@ -38,7 +38,7 @@ import nz.morningnews.data.WakeTime
 import nz.morningnews.ui.theme.Colors
 import nz.morningnews.ui.theme.Type
 
-/** The kinds of button in the design. All are at least 56dp tall with a pill shape. */
+/** The kinds of button in the design. All are at least 48dp tall with a pill shape. */
 enum class ButtonKind { Filled, Outlined, Text, Danger }
 
 @Composable
@@ -50,22 +50,22 @@ fun PillButton(
     enabled: Boolean = true,
     underline: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(24.dp)
     val textColor = when {
         !enabled -> Colors.textMuted
         kind == ButtonKind.Filled -> Colors.surface
         kind == ButtonKind.Danger -> Colors.danger
         else -> Colors.text
     }
-    var m = modifier.heightIn(min = 56.dp).clip(shape)
+    var m = modifier.heightIn(min = 48.dp).clip(shape)
     m = when (kind) {
         ButtonKind.Filled -> m.background(if (enabled) Colors.chosen else Colors.divider)
-        ButtonKind.Outlined -> m.background(Colors.surface).border(2.dp, if (enabled) Colors.outline else Colors.divider, shape)
-        ButtonKind.Danger -> m.background(Colors.surface).border(2.dp, Colors.danger, shape)
+        ButtonKind.Outlined -> m.background(Colors.surface).border(1.5.dp, if (enabled) Colors.outline else Colors.divider, shape)
+        ButtonKind.Danger -> m.background(Colors.surface).border(1.5.dp, Colors.danger, shape)
         ButtonKind.Text -> m
     }
     Box(
-        m.clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 24.dp, vertical = 8.dp),
+        m.clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -81,13 +81,13 @@ fun PillButton(
 /** A section title with the short underline used on the feed's topic panels. */
 @Composable
 fun SectionHeading(text: String, color: Color = Colors.text, modifier: Modifier = Modifier) {
-    Column(modifier.padding(top = 20.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier.padding(top = 16.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(text, style = Type.topicHeading, color = color, modifier = Modifier.semantics { heading() })
-        Box(Modifier.size(width = 56.dp, height = 5.dp).background(color, RoundedCornerShape(3.dp)))
+        Box(Modifier.size(width = 40.dp, height = 4.dp).background(color, RoundedCornerShape(2.dp)))
     }
 }
 
-/** A text box with its label above, 56dp tall, dark 2dp outline. */
+/** A text box with its label above, 48dp tall, dark 1.5dp outline. */
 @Composable
 fun LabeledField(
     label: String,
@@ -135,9 +135,9 @@ fun InputBox(
         decorator = { inner ->
             Box(
                 Modifier
-                    .heightIn(min = 56.dp)
-                    .border(2.dp, Colors.outline, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .heightIn(min = 48.dp)
+                    .border(1.5.dp, Colors.outline, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (state.text.isEmpty() && placeholder.isNotEmpty()) {

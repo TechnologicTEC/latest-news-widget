@@ -44,14 +44,18 @@ object TopicColors {
     fun of(index: Int): TopicColor = all[Math.floorMod(index, all.size)]
 }
 
-/** Text styles from the design. Sizes are in sp, so they follow the phone's font size. */
+/**
+ * Text styles. Sizes are in sp, so they follow the phone's font size.
+ * Version 1.1 made them smaller than the Figma design: on a Galaxy A35 the
+ * 1.0 sizes showed only one or two stories per screen.
+ */
 object Type {
-    val screenTitle = TextStyle(fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = Colors.text)
-    val meta = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, color = Colors.textMuted)
-    val button = TextStyle(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, color = Colors.text)
-    val topicHeading = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
-    val headline = TextStyle(fontSize = 20.sp, lineHeight = 27.sp, fontWeight = FontWeight.SemiBold, color = Colors.text)
-    val body = TextStyle(fontSize = 18.sp, lineHeight = 26.sp, color = Colors.text)
+    val screenTitle = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, color = Colors.text)
+    val meta = TextStyle(fontSize = 14.sp, lineHeight = 19.sp, color = Colors.textMuted)
+    val button = TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = Colors.text)
+    val topicHeading = TextStyle(fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+    val headline = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, color = Colors.text)
+    val body = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, color = Colors.text)
 }
 
 @Composable

@@ -99,8 +99,8 @@ fun FeedScreen(services: Services, onSettings: (() -> Unit)? = null) {
         if (model == null) return@Column
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = WindowInsets.navigationBars.add(WindowInsets(bottom = 32.dp)).asPaddingValues(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = WindowInsets.navigationBars.add(WindowInsets(bottom = 24.dp)).asPaddingValues(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "header") {
                 Header(model.date, model.status, refreshing, onRefresh = services::refreshNow)
@@ -117,7 +117,7 @@ fun FeedScreen(services: Services, onSettings: (() -> Unit)? = null) {
 /** The thin strip of every topic's colour along the very top. */
 @Composable
 private fun TopicStrip(colorIndexes: List<Int>) {
-    Row(Modifier.fillMaxWidth().height(8.dp)) {
+    Row(Modifier.fillMaxWidth().height(6.dp)) {
         colorIndexes.forEach { i ->
             Box(Modifier.weight(1f).fillMaxSize().background(TopicColors.of(i).strong))
         }
@@ -127,16 +127,16 @@ private fun TopicStrip(colorIndexes: List<Int>) {
 @Composable
 private fun Header(date: String, status: String, refreshing: Boolean, onRefresh: () -> Unit) {
     val title = @Composable { modifier: Modifier ->
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text("Latest News", style = Type.screenTitle, modifier = Modifier.semantics { heading() })
             Text(date, style = Type.meta)
             if (status.isNotEmpty()) Text(status, style = Type.meta)
         }
     }
-    val padding = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp)
+    val padding = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)
     if (LocalDensity.current.fontScale >= 1.5f) {
         // With very large text there's no room side by side, so Refresh goes underneath.
-        Column(padding, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             title(Modifier)
             RefreshButton(refreshing, onRefresh)
         }
@@ -156,12 +156,12 @@ private fun Header(date: String, status: String, refreshing: Boolean, onRefresh:
 private fun RefreshButton(refreshing: Boolean, onRefresh: () -> Unit) {
     Box(
         Modifier
-            .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(28.dp))
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(24.dp))
             .background(Colors.surface)
-            .border(2.dp, if (refreshing) Colors.textMuted else Colors.outline, RoundedCornerShape(28.dp))
+            .border(1.5.dp, if (refreshing) Colors.textMuted else Colors.outline, RoundedCornerShape(24.dp))
             .clickable(enabled = !refreshing, role = Role.Button, onClick = onRefresh)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text("Refresh", style = Type.button, color = if (refreshing) Colors.textMuted else Colors.text)
@@ -175,10 +175,10 @@ private fun Notice(text: String) {
         style = Type.body,
         color = Colors.noticeText,
         modifier = Modifier
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = 12.dp)
             .fillMaxWidth()
-            .background(Colors.noticeBg, RoundedCornerShape(14.dp))
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .background(Colors.noticeBg, RoundedCornerShape(12.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
     )
 }
 
@@ -193,16 +193,16 @@ private fun TopicPanel(
     val color = TopicColors.of(section.topic.colorIndex)
     Column(
         Modifier
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = 12.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(color.tint)
-            .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(start = 10.dp, end = 10.dp, top = 12.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(
-            Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.padding(start = 4.dp, end = 4.dp, bottom = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 section.topic.name,
@@ -210,7 +210,7 @@ private fun TopicPanel(
                 color = color.strong,
                 modifier = Modifier.semantics { heading() },
             )
-            Box(Modifier.size(width = 56.dp, height = 5.dp).background(color.strong, RoundedCornerShape(3.dp)))
+            Box(Modifier.size(width = 40.dp, height = 4.dp).background(color.strong, RoundedCornerShape(2.dp)))
         }
         section.stories.forEach { story ->
             StoryCard(story, now, icons, iconReload) { onOpen(story) }
@@ -222,8 +222,8 @@ private fun TopicPanel(
                 color = Colors.textMuted,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Colors.surface, RoundedCornerShape(14.dp))
-                    .padding(16.dp),
+                    .background(Colors.surface, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
             )
         }
     }
@@ -236,14 +236,14 @@ private fun StoryCard(story: Article, now: Long, icons: IconCache, iconReload: B
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(Colors.surface)
             .clickable(onClickLabel = "Open story", role = Role.Button, onClick = onClick)
-            .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(story.title, style = Type.headline)
             if (meta.isNotEmpty()) Text(meta, style = Type.meta)
         }
@@ -251,23 +251,23 @@ private fun StoryCard(story: Article, now: Long, icons: IconCache, iconReload: B
     }
 }
 
-/** The 64dp cream tile with the website's icon, or its first letter if there's no icon. */
+/** The 48dp cream tile with the website's icon, or its first letter if there's no icon. */
 @Composable
 private fun SiteTile(host: String?, source: String, icons: IconCache, reload: Boolean) {
     val bitmap = rememberSiteIcon(host, icons, reload)
     Box(
-        Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(Colors.pageWarm),
+        Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(Colors.pageWarm),
         contentAlignment = Alignment.Center,
     ) {
         if (bitmap != null) {
-            Image(bitmap, contentDescription = null, modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)))
+            Image(bitmap, contentDescription = null, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)))
         } else {
             Box(
-                Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).background(Colors.letterTile),
+                Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(Colors.letterTile),
                 contentAlignment = Alignment.Center,
             ) {
                 // The tile has a fixed size, so its letter doesn't grow with the font size.
-                val size = with(LocalDensity.current) { 20.dp.toSp() }
+                val size = with(LocalDensity.current) { 16.dp.toSp() }
                 Text(
                     source.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "•",
                     color = Color.White,
