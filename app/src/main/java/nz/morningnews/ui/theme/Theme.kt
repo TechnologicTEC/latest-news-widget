@@ -21,6 +21,10 @@ object Colors {
     val noticeText = Color(0xFF4F3A00)
     val danger = Color(0xFFA1231B)
     val divider = Color(0xFFD6D0C6)
+    /** The Videos panel: a neutral warm grey, since the topic colours are all taken (Figma v4). */
+    val videoTint = Color(0xFFF1EEE8)
+    /** Behind a video picture that hasn't arrived yet. */
+    val pictureBlank = Color(0xFFDDD8CF)
     /** The "chosen" state of a choice button: dark, like the widget's "See all" button. */
     val chosen = Color(0xFF1A1A1A)
 }

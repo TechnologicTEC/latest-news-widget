@@ -1,10 +1,13 @@
 package nz.morningnews.ui
 
 import nz.morningnews.data.Article
+import nz.morningnews.data.Channel
+import nz.morningnews.data.Video
 import nz.morningnews.data.SettingsStore
 import nz.morningnews.data.Topic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -50,5 +53,41 @@ class FeedModelTest {
         val m = FeedModel.build(settings(updated = null, error = "No internet"), emptyMap(), false, now, zone)
         assertEquals("No internet right now. Stories will appear once you're back online.", m.notice)
         assertEquals("", m.status)
+    }
+
+    private val a = Channel("UCa", "Rich Does Politics")
+    private val b = Channel("UCb", "FORMULA 1")
+    private fun v(ch: Channel, n: Int, ageHours: Long) =
+        Video(ch.id, "${ch.id}-$n", "${ch.name} video $n", ch.name, now - ageHours * 3_600_000, 1000, n)
+
+    private fun withChannels(vararg ch: Channel) = settings().copy(channels = ch.toList())
+
+    @Test
+    fun `shows the best videos with their channel and age, 3 first then the rest`() {
+        val saved = mapOf(a.id to (0 until 5).map { v(a, it, 2L + it) }, b.id to (0 until 5).map { v(b, it, 3L + it) })
+        val m = FeedModel.build(withChannels(a, b), emptyMap(), false, now, zone, saved)
+        assertEquals(6, m.videos.size) // At most 3 from each channel.
+        assertEquals(3, m.firstVideos.size)
+        assertEquals(3, m.moreVideos.size)
+        val first = m.videos[0]
+        assertEquals("Rich Does Politics video 0", first.title)
+        assertEquals("Rich Does Politics", first.channel)
+        assertEquals("2 hours ago", first.age)
+        assertEquals("https://www.youtube.com/watch?v=UCa-0", first.link)
+    }
+
+    @Test
+    fun `a removed channel's videos aren't shown, and no channels means no videos`() {
+        val saved = mapOf(a.id to listOf(v(a, 0, 1)), b.id to listOf(v(b, 0, 1)))
+        val m = FeedModel.build(withChannels(b), emptyMap(), false, now, zone, saved)
+        assertEquals(listOf("UCb-0"), m.videos.map { it.videoId })
+        assertTrue(FeedModel.build(withChannels(), emptyMap(), false, now, zone, saved).videos.isEmpty())
+        assertTrue(FeedModel.build(withChannels(a, b), emptyMap(), false, now, zone).videos.isEmpty())
+    }
+
+    @Test
+    fun `ages start with a capital letter`() {
+        val m = FeedModel.build(withChannels(a), emptyMap(), false, now, zone, mapOf(a.id to listOf(v(a, 0, 30))))
+        assertEquals("Yesterday", m.videos[0].age)
     }
 }

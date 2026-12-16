@@ -184,6 +184,7 @@ class RefresherTest {
             settings, articles, news, null, { now }, Dispatchers.IO,
             onChanged = onChanged,
             video = Refresher.VideoParts(videos, store, thumbs),
+            videoRetryPauseMs = 1,
         )
         return refresher to store
     }
@@ -212,6 +213,7 @@ class RefresherTest {
         val second = Refresher(
             settings, articles, allNews(), null, { now }, Dispatchers.IO,
             video = Refresher.VideoParts(failing, store, null),
+            videoRetryPauseMs = 1,
         )
         val outcome = second.refresh()
         assertEquals(channels.map { it.id }, outcome.videosFailed)
@@ -232,13 +234,58 @@ class RefresherTest {
     }
 
     @Test
-    fun `tells the widget again when new pictures arrive`() = runBlocking {
+    fun `tells the widget once the news is saved, and again with the videos`() = runBlocking {
         var calls = 0
         val videos = FakeVideos(channels.associate { c -> c.id to listOf(video(c, 0)) })
         val (refresher, _) = setupWithVideos(allNews(), videos, onChanged = { calls++ })
         refresher.refresh()
-        assertEquals("saved, then pictures", 2, calls)
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun `the news is done before the videos, so the app stops saying it's fetching`() = runBlocking {
+        var runningWhileVideos: Boolean? = null
+        lateinit var refresher: Refresher
+        val slowVideos = object : VideoSource {
+            override suspend fun fetch(channel: Channel): List<Video> {
+                runningWhileVideos = refresher.running.value
+                return listOf(video(channel, 0))
+            }
+            override suspend fun nameOf(channelId: String): String? = null
+        }
+        refresher = setupWithVideos(allNews(), slowVideos).first
         refresher.refresh()
-        assertEquals("pictures already saved: one redraw", 3, calls)
+        assertEquals(false, runningWhileVideos)
+        assertTrue(articles.load().isNotEmpty())
+    }
+
+    @Test
+    fun `a channel YouTube was too busy for gets a second go`() = runBlocking {
+        var tries = 0
+        val busyOnce = object : VideoSource {
+            override suspend fun fetch(channel: Channel): List<Video> {
+                if (channel.id == channels[1].id && tries++ == 0) throw HttpStatusException(503)
+                return listOf(video(channel, 0))
+            }
+            override suspend fun nameOf(channelId: String): String? = null
+        }
+        val (refresher, store) = setupWithVideos(allNews(), busyOnce)
+        val outcome = refresher.refresh()
+        assertEquals(channels.map { it.id }, outcome.videosUpdated)
+        assertEquals(1, store.load().getValue(channels[1].id).size)
+    }
+
+    @Test
+    fun `with no internet at all, videos aren't tried twice`() = runBlocking {
+        val calls = AtomicInteger()
+        val offline = object : VideoSource {
+            override suspend fun fetch(channel: Channel): List<Video> {
+                calls.incrementAndGet()
+                throw IOException("No internet")
+            }
+            override suspend fun nameOf(channelId: String): String? = null
+        }
+        setupWithVideos(allNews(), offline).first.refresh()
+        assertEquals(channels.size, calls.get())
     }
 }
