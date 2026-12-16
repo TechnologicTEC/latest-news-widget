@@ -1,6 +1,6 @@
 # Installing Latest News
 
-These steps are for the person setting the app up (you), not the reader. They cover making the signing key once, building the app, putting it on the Samsung phone, the phone settings that keep the morning news arriving, adding the widget, and installing updates later.
+These steps are for the person setting the app up (you), not the reader. They cover making the signing key once, building the app, putting it on the Samsung phone, the phone settings that keep the morning news arriving, adding the widget, choosing the YouTube channels, and installing updates later.
 
 Everything runs in PowerShell on this PC, from the project folder:
 
@@ -111,15 +111,27 @@ Then open Latest News once. That sets up the regular background fetch and the mo
 
 1. Touch and hold an empty part of the home screen, then tap **Widgets**.
 2. Search for or scroll to **Latest News** and tap it.
-3. Tap **Add**, or drag it onto the home screen. It opens at 4×4, showing 5 stories.
-4. To change its size, touch and hold the widget and drag the edges of its frame. At 4×2 it shows 2 stories, without the website names.
+3. Tap **Add**, or drag it onto the home screen. It opens at 4×4, showing 4 stories and 2 videos: rows 3 and 6 are the best videos from two different channels. Before any videos have been fetched (or with no channels) it shows 5 stories.
+4. To change its size, touch and hold the widget and drag the edges of its frame. At 4×2 it shows the best story and the best video, without the website or channel names.
 
-Tapping a story opens it in the browser. **See all** opens the app.
+Tapping a story opens it in the browser. Tapping a video opens it in the YouTube app. **See all** opens the app.
 
-## 6. Installing an update later
+## 6. YouTube channels
 
-1. In `app\build.gradle.kts`, add 1 to `versionCode` and change `versionName` (for example `versionCode = 2`, `versionName = "1.1"`).
+The app shows the newest videos from a list of YouTube channels: in a Videos panel at the top of the app, and as 1 or 2 rows on the widget. It starts with the 14 channels the reader watches. To change them, open the app, scroll to the bottom and tap **Settings**, then go to **Video channels**.
+
+- **Add a channel:** on the phone, open the channel in the YouTube app, tap **Share**, then **Copy link**. In Latest News, tap **+ Add a channel**, paste the link into **Channel link** and tap **Add**. The app checks the link with YouTube, adds the channel by its name and fetches its videos.
+- **Remove a channel:** tap **Remove** next to it, then **Remove** again. Its videos stop showing straight away.
+
+Up to 20 channels. YouTube Shorts are never shown.
+
+The videos come from YouTube's public channel feeds, so no Google account or sign-in is needed. YouTube sometimes turns these requests away for a moment. A channel that can't be fetched keeps its saved videos until the next try.
+
+## 7. Installing an update later
+
+1. In `app\build.gradle.kts`, add 1 to `versionCode` and change `versionName` (for example `versionCode = 3`, `versionName = "1.2"`).
 2. Build again: `.\gradlew.bat assembleRelease`.
 3. Install it the same way as before: Way A with the same `adb install -r` command, or Way B by tapping the new file. The phone shows **Update** instead of Install.
+4. Open Latest News and tap **Refresh** once. The app only fetches by itself when its stories are over an hour old, so without this, new things in the update (like the videos in 1.2) can take up to a few hours to appear.
 
 **Don't uninstall first.** An update installed over the app keeps the reader's topics, wake-up time, saved stories and widget. The battery settings from step 4 stay too. An update only installs if it's signed with the same key from step 1. That's why the key folder must be kept safe.

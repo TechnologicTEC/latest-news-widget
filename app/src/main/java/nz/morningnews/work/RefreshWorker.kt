@@ -28,7 +28,8 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         Log.i(
             TAG,
             if (outcome == null) "${if (morning) "Morning" else "Background"} fetch skipped: stories are recent"
-            else "${if (morning) "Morning" else "Background"} fetch: ${outcome.updated.size} topics updated, ${outcome.failed.size} failed",
+            else "${if (morning) "Morning" else "Background"} fetch: ${outcome.updated.size} topics updated, ${outcome.failed.size} failed; " +
+                "${outcome.videosUpdated.size} channels updated, ${outcome.videosFailed.size} failed",
         )
         val nothingFetched = outcome?.allFailed == true
         // A failed morning fetch tries again a few times, 5, 10 and 15 minutes later.

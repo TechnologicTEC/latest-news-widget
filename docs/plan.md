@@ -76,7 +76,7 @@ Figma file: https://www.figma.com/design/tHfHSMABnJJNshSPfDQX1D (page "v3 â€“ re
 - After trying it on the phone: the app has more white space either side of the topic panels (22dp) and between topics (22dp), more coloured space around the story boxes inside each panel (16dp sides, 18dp bottom) and between stories (14dp). The widget's scroll bar now runs along the card's edge instead of over the website icons.
 - On the A35 emulator the app now shows 5 stories per screen (was 2) and the 4x4 widget about 3.5 (was 2.5). Text sizes are still in sp, so they grow with the phone's font size setting.
 
-Later and optional (not v1): YouTube channel RSS videos.
+*Version 1.2 (versionCode 3): YouTube videos.* Newest videos from 14 channels the reader watches, from YouTube's channel feeds (no Shorts, no sign-in): a Videos panel at the top of the app, 1–2 video rows on the widget, and "Video channels" in Settings. The plan, design and phase notes are in `docs/videos-plan.md`; size and timings in `docs/performance.md`.
 
 ## Risks
 - **Google News RSS changes or blocks** (it's unofficial and its terms say personal use). Mitigations: the `NewsSource` interface, parser tests on fixtures, and a failure keeps the old stories without crashing.
