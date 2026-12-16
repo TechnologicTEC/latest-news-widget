@@ -67,7 +67,7 @@ Still under the 3 MB target. No new libraries.
 
 | What | v1.1 | v1.2 |
 |---|---|---|
-| 4-hourly job, start to finish (`cmd jobscheduler run -f` with the clock moved 4 hours on) | 1.4 s (morning job) | 1 min 41 s |
+| 4-hourly job, start to finish (`cmd jobscheduler run -f` with the clock moved 4 hours on) | 1.4 s (morning job) | 1 min 41 s (before videos were fetched less often, below; now 4 s) |
 | Refresh in the app | a few seconds | stories in a few seconds, then videos for about 2 minutes |
 | App cold start to first frame (`am start -W`, 3 tries) | 0.9 s | 1.06–1.19 s |
 
@@ -83,6 +83,27 @@ Nearly all of the new time is waiting for YouTube. Channels are fetched 2 at a t
 
 About 200 KB of each refresh is the news. The rest is the 14 channel feeds, including YouTube's "503" answers and the tries after them. At about 7 refreshes a day (six 4-hourly, plus the morning fetch and app opens) that's about 4 MB a day, or 120 MB a month. On home Wi-Fi it doesn't matter. On mobile data it's noticeable.
 
-### What this means
+### Fetching videos less often
 
-The phone now stays awake for about 2 minutes per refresh instead of a second or two, so about 12 minutes a day across 6–7 refreshes. That's about as much as the Glance session that the v1 pass removed. The fix, if it's needed, is to fetch videos less often than news, for example only when the saved videos are over 4 hours old, or only in the morning fetch and when the app is opened. Not done in v1.2.
+Those numbers made each refresh slow: the phone stayed awake about 2 minutes per refresh instead of a second or two. Over 6–7 refreshes that's about 12 minutes a day, as much as the Glance session the v1 pass removed. So videos are now fetched less often than the news. YouTube's channels post about once a day, so little is lost. `Refresher.refreshIfStale` checks the news and the videos separately. The time of the last video fetch that got at least one channel is saved in Settings.
+
+| Fetch | News | Videos |
+|---|---|---|
+| App opened | if over 1 hour old | if over 1 hour old, or never fetched (so the first open after updating to 1.2 brings them) |
+| Morning job | unless fetched in the last 15 minutes | if over 1 hour old |
+| 4-hourly job | if over 1 hour old | only if over 10 hours old: about every third job, so roughly once more in the evening |
+| Refresh button, adding a channel | always | always |
+| A topic's search changed | always | no |
+
+Checked on the emulator with the clock moved on:
+
+| What | Time | Data |
+|---|---|---|
+| First open after installing over v1.1 (news 1 minute old, so videos only) | about 2 minutes, with no Refresh tap | 489 KB down, 119 KB up (including about 10 pictures) |
+| 4-hourly job 4 hours later (news only) | 4.0 s | 188 KB down, 12 KB up |
+| Morning job (news and videos; 9 of 14 channels, YouTube refused 5) | about 1 min 20 s | about 550 KB in all |
+| The 4-hourly job that started with it | waited, then skipped: "stories and videos are recent" | none |
+| 4-hourly job 12 hours after the morning videos | 1 min 8 s | (videos fetched, 9 of 14 channels) |
+| App opened with news and videos under an hour old | nothing fetched | 0 |
+
+So a normal day has 2 slow fetches (morning and evening) plus one each time the reader opens the app after an hour or more. At about 4 a day that's an estimated 5–8 minutes awake and 2.5–3 MB, down from 12 minutes and 4 MB.

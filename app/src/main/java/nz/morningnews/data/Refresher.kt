@@ -18,7 +18,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * The one way stories get updated (from the app, the background job or the
- * morning alarm). First the news: fetch every topic, at most 2 at once;
+ * morning alarm). Videos are fetched less often than the news (see
+ * [refreshIfStale]): YouTube is slow to answer, and its channels post about
+ * once a day. First the news: fetch every topic, at most 2 at once;
  * merge with what's saved; drop old stories; save; fetch any new website
  * icons. Then the videos, the same way, with their pictures. A topic or
  * channel whose fetch fails keeps what it had. Videos never count towards
@@ -65,27 +67,35 @@ class Refresher(
     val running: StateFlow<Boolean> = busy.asStateFlow()
 
     /**
-     * Refreshes only if the last good fetch is older than [maxAgeMs], there
-     * never was one, or the last try failed. Returns null when the saved
-     * stories were fresh enough. Checked after any running refresh finishes,
-     * so two jobs starting together fetch only once.
+     * Fetches the news if the last good fetch is older than [maxAgeMs], there
+     * never was one, or the last try failed; and the videos if they're older
+     * than [videoMaxAgeMs] or were never fetched. Either can happen without
+     * the other. Returns null when both were fresh enough. Checked after any
+     * running refresh finishes, so two jobs starting together fetch only once.
      */
-    suspend fun refreshIfStale(maxAgeMs: Long = STALE_AFTER_MS): Outcome? = lock.withLock {
-        val s = settings.current()
-        val last = s.lastUpdated
-        if (s.lastError == null && last != null && clock() - last in 0 until maxAgeMs) null else run()
-    }
+    suspend fun refreshIfStale(maxAgeMs: Long = STALE_AFTER_MS, videoMaxAgeMs: Long = STALE_AFTER_MS): Outcome? =
+        lock.withLock {
+            val s = settings.current()
+            val now = clock()
+            val last = s.lastUpdated
+            val newsDue = s.lastError != null || last == null || now - last !in 0 until maxAgeMs
+            val lastVideos = s.videosUpdated
+            val videosDue = video != null && s.channels.isNotEmpty() &&
+                (lastVideos == null || now - lastVideos !in 0 until videoMaxAgeMs)
+            if (newsDue || videosDue) run(news = newsDue, videos = videosDue) else null
+        }
 
-    suspend fun refresh(): Outcome = lock.withLock { run() }
+    /** Fetches the news now, and the videos too unless [videos] is false (say after a topic changes). */
+    suspend fun refresh(videos: Boolean = true): Outcome = lock.withLock { run(news = true, videos = videos) }
 
     /** Call with [lock] held. */
-    private suspend fun run(): Outcome {
-        busy.value = true
+    private suspend fun run(news: Boolean, videos: Boolean): Outcome {
+        busy.value = news
         return try {
-            val news = fetchNews()
+            val outcome = if (news) fetchNews() else Outcome(updated = emptyList(), failed = emptyList())
             // The stories are in: the app stops saying "Getting new stories…" while videos follow.
             busy.value = false
-            news.copy(videoResult = fetchVideos())
+            if (videos) outcome.copy(videoResult = fetchVideos()) else outcome
         } finally {
             busy.value = false
         }
@@ -200,16 +210,26 @@ class Refresher(
             }
         }
         withContext(io) { v.store.save(merged) }
+        val updated = channels.filter { fresh[it.id] != null }.map { it.id }
+        // If nothing worked (no internet), the next refresh tries the videos again.
+        if (updated.isNotEmpty()) settings.markVideosUpdated(now)
         onChanged()
         return VideoResult(
-            updated = channels.filter { fresh[it.id] != null }.map { it.id },
+            updated = updated,
             failed = channels.filter { fresh[it.id] == null }.map { it.id },
             error = error?.let { "${it::class.simpleName}: ${it.message}" },
         )
     }
 
     companion object {
-        /** Opening the app fetches again once the stories are an hour old. */
+        /** Opening the app fetches again once the stories (or videos) are an hour old. */
         const val STALE_AFTER_MS = 3_600_000L
+
+        /**
+         * The 4-hourly job fetches videos only once they're this old: about every
+         * third job, so the videos change in the morning, around the evening, and
+         * whenever the app is opened.
+         */
+        const val BACKGROUND_VIDEOS_AFTER_MS = 10 * STALE_AFTER_MS
     }
 }

@@ -22,12 +22,17 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result {
         val refresher = Services.get(applicationContext).refresher
         val morning = inputData.getBoolean(KEY_MORNING, false)
-        // The morning fetch skips only if stories were fetched in the last 15 minutes
-        // (say the regular fetch has just run); the regular one skips if they're under an hour old.
-        val outcome = refresher.refreshIfStale(if (morning) MORNING_FRESH_MS else Refresher.STALE_AFTER_MS)
+        // The morning fetch skips the news only if it was fetched in the last 15 minutes
+        // (say the regular fetch has just run), and the videos if they're under an hour old.
+        // The regular one fetches news over an hour old, and videos only every 10 hours or so.
+        val outcome = if (morning) {
+            refresher.refreshIfStale(MORNING_FRESH_MS, videoMaxAgeMs = Refresher.STALE_AFTER_MS)
+        } else {
+            refresher.refreshIfStale(Refresher.STALE_AFTER_MS, videoMaxAgeMs = Refresher.BACKGROUND_VIDEOS_AFTER_MS)
+        }
         Log.i(
             TAG,
-            if (outcome == null) "${if (morning) "Morning" else "Background"} fetch skipped: stories are recent"
+            if (outcome == null) "${if (morning) "Morning" else "Background"} fetch skipped: stories and videos are recent"
             else "${if (morning) "Morning" else "Background"} fetch: ${outcome.updated.size} topics updated, ${outcome.failed.size} failed; " +
                 "${outcome.videosUpdated.size} channels updated, ${outcome.videosFailed.size} failed",
         )

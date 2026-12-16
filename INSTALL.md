@@ -132,6 +132,6 @@ The videos come from YouTube's public channel feeds, so no Google account or sig
 1. In `app\build.gradle.kts`, add 1 to `versionCode` and change `versionName` (for example `versionCode = 3`, `versionName = "1.2"`).
 2. Build again: `.\gradlew.bat assembleRelease`.
 3. Install it the same way as before: Way A with the same `adb install -r` command, or Way B by tapping the new file. The phone shows **Update** instead of Install.
-4. Open Latest News and tap **Refresh** once. The app only fetches by itself when its stories are over an hour old, so without this, new things in the update (like the videos in 1.2) can take up to a few hours to appear.
+4. Open Latest News once. When updating to 1.2, it then fetches the videos by itself; they take about 2 minutes to appear.
 
 **Don't uninstall first.** An update installed over the app keeps the reader's topics, wake-up time, saved stories and widget. The battery settings from step 4 stay too. An update only installs if it's signed with the same key from step 1. That's why the key folder must be kept safe.

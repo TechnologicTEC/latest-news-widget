@@ -288,4 +288,106 @@ class RefresherTest {
         setupWithVideos(allNews(), offline).first.refresh()
         assertEquals(channels.size, calls.get())
     }
+
+    // How often videos are fetched (YouTube takes about 2 minutes for 14 channels)
+
+    /** Counts fetches; a good answer for every channel. */
+    private class CountingVideos(private val make: (Channel) -> List<Video>) : VideoSource {
+        val fetches = AtomicInteger()
+        override suspend fun fetch(channel: Channel): List<Video> {
+            fetches.incrementAndGet()
+            return make(channel)
+        }
+        override suspend fun nameOf(channelId: String): String? = null
+    }
+
+    private fun countingVideos() = CountingVideos { c -> listOf(video(c, 0)) }
+
+    @Test
+    fun `a fetch with videos remembers when they were fetched`() = runBlocking {
+        val (refresher, _) = setupWithVideos(allNews(), countingVideos())
+        assertNull(settings.current().videosUpdated)
+        refresher.refresh()
+        assertEquals(now, settings.current().videosUpdated)
+    }
+
+    @Test
+    fun `opening the app fetches videos never fetched, even when the news is fresh`() = runBlocking {
+        // Say v1.2 was just installed over v1.1: stories from 10 minutes ago, no videos yet.
+        val news = allNews()
+        val videos = countingVideos()
+        val (refresher, store) = setupWithVideos(news, videos)
+        settings.markUpdated(now - 10 * 60_000)
+        val outcome = refresher.refreshIfStale()
+        assertNotNull(outcome)
+        assertEquals("the news isn't fetched again", 0, news.fetches.get())
+        assertEquals(channels.size, videos.fetches.get())
+        assertEquals(channels.map { it.id }, outcome!!.videosUpdated)
+        assertEquals(false, outcome.allFailed)
+        assertEquals(channels.map { it.id }.toSet(), store.load().keys)
+    }
+
+    @Test
+    fun `fresh news and fresh videos mean no fetch at all`() = runBlocking {
+        val videos = countingVideos()
+        val (refresher, _) = setupWithVideos(allNews(), videos)
+        settings.markUpdated(now - 10 * 60_000)
+        settings.markVideosUpdated(now - 30 * 60_000)
+        assertNull(refresher.refreshIfStale())
+        assertEquals(0, videos.fetches.get())
+    }
+
+    @Test
+    fun `the 4-hourly job fetches the news but leaves videos under 10 hours old`() = runBlocking {
+        val news = allNews()
+        val videos = countingVideos()
+        val (refresher, _) = setupWithVideos(news, videos)
+        settings.markUpdated(now - 4 * hour)
+        settings.markVideosUpdated(now - 8 * hour)
+        val outcome = refresher.refreshIfStale(Refresher.STALE_AFTER_MS, Refresher.BACKGROUND_VIDEOS_AFTER_MS)
+        assertEquals(topics.size, news.fetches.get())
+        assertEquals(0, videos.fetches.get())
+        assertTrue(outcome!!.videosUpdated.isEmpty())
+        assertEquals("unchanged", now - 8 * hour, settings.current().videosUpdated)
+    }
+
+    @Test
+    fun `the 4-hourly job fetches videos once they're 10 hours old`() = runBlocking {
+        val videos = countingVideos()
+        val (refresher, _) = setupWithVideos(allNews(), videos)
+        settings.markUpdated(now - 4 * hour)
+        settings.markVideosUpdated(now - 12 * hour)
+        refresher.refreshIfStale(Refresher.STALE_AFTER_MS, Refresher.BACKGROUND_VIDEOS_AFTER_MS)
+        assertEquals(channels.size, videos.fetches.get())
+        assertEquals(now, settings.current().videosUpdated)
+    }
+
+    @Test
+    fun `the Refresh button always fetches videos, a changed topic doesn't`() = runBlocking {
+        val videos = countingVideos()
+        val (refresher, _) = setupWithVideos(allNews(), videos)
+        settings.markVideosUpdated(now - 5 * 60_000)
+        refresher.refresh(videos = false)
+        assertEquals(0, videos.fetches.get())
+        refresher.refresh()
+        assertEquals(channels.size, videos.fetches.get())
+    }
+
+    @Test
+    fun `when no channel could be fetched, the next refresh tries the videos again`() = runBlocking {
+        val (refresher, _) = setupWithVideos(allNews(), FakeVideos(emptyMap(), failing = channels.map { it.id }.toSet()))
+        settings.markVideosUpdated(now - 12 * hour)
+        refresher.refresh()
+        assertEquals(now - 12 * hour, settings.current().videosUpdated)
+    }
+
+    @Test
+    fun `with no channels, fresh news means no fetch`() = runBlocking {
+        val videos = countingVideos()
+        val (refresher, _) = setupWithVideos(allNews(), videos)
+        settings.setChannels(emptyList())
+        settings.markUpdated(now - 10 * 60_000)
+        assertNull(refresher.refreshIfStale())
+        assertEquals(0, videos.fetches.get())
+    }
 }

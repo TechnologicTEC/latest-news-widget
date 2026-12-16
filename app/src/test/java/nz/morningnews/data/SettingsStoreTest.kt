@@ -86,4 +86,15 @@ class SettingsStoreTest {
         store.setChannels(emptyList())
         assertEquals(emptyList<Channel>(), store.current().channels)
     }
+
+    @Test
+    fun `remembers when videos were last fetched, separately from the news`() = runBlocking {
+        val store = store()
+        assertNull(store.current().videosUpdated)
+        store.markUpdated(1_000L)
+        assertNull(store.current().videosUpdated)
+        store.markVideosUpdated(2_000L)
+        assertEquals(2_000L, store.current().videosUpdated)
+        assertEquals(1_000L, store.current().lastUpdated)
+    }
 }

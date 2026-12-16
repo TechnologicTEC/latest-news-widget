@@ -24,6 +24,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val lastError: String?,
         /** The YouTube channels whose videos are shown, in the order they were added. */
         val channels: List<Channel> = StarterChannels.all,
+        /** When at least one channel's videos were last fetched (epoch millis), or null if never. */
+        val videosUpdated: Long? = null,
     )
 
     val settings: Flow<Settings> = store.data.map { p ->
@@ -35,6 +37,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             lastError = p[ERROR],
             channels = p[CHANNELS]?.let { runCatching { Json.channelsFromString(it) }.getOrNull() }
                 ?: StarterChannels.all,
+            videosUpdated = p[VIDEOS_UPDATED],
         )
     }
 
@@ -60,6 +63,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         }
     }
 
+    suspend fun markVideosUpdated(at: Long) {
+        store.edit { it[VIDEOS_UPDATED] = at }
+    }
+
     suspend fun markFailed(reason: String) {
         store.edit { it[ERROR] = reason }
     }
@@ -71,5 +78,6 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val UPDATED = longPreferencesKey("last_updated")
         private val ERROR = stringPreferencesKey("last_error")
         private val CHANNELS = stringPreferencesKey("channels")
+        private val VIDEOS_UPDATED = longPreferencesKey("videos_updated")
     }
 }
