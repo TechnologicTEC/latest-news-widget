@@ -75,4 +75,15 @@ class SettingsStoreTest {
             assertNull(it.lastError)
         }
     }
+
+    @Test
+    fun `starts with the starter channels and remembers changes`() = runBlocking {
+        val store = store()
+        assertEquals(StarterChannels.all, store.current().channels)
+        val mine = listOf(Channel("UCxPAYgO8OpFev3PUTKbsxNw", "1News"))
+        store.setChannels(mine)
+        assertEquals(mine, store.current().channels)
+        store.setChannels(emptyList())
+        assertEquals(emptyList<Channel>(), store.current().channels)
+    }
 }

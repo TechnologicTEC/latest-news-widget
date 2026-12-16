@@ -22,6 +22,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val lastUpdated: Long?,
         /** Why the last refresh failed, or null if it worked. */
         val lastError: String?,
+        /** The YouTube channels whose videos are shown, in the order they were added. */
+        val channels: List<Channel> = StarterChannels.all,
     )
 
     val settings: Flow<Settings> = store.data.map { p ->
@@ -31,6 +33,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             wakeMinutes = p[WAKE] ?: DEFAULT_WAKE_MINUTES,
             lastUpdated = p[UPDATED],
             lastError = p[ERROR],
+            channels = p[CHANNELS]?.let { runCatching { Json.channelsFromString(it) }.getOrNull() }
+                ?: StarterChannels.all,
         )
     }
 
@@ -38,6 +42,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     suspend fun setTopics(topics: List<Topic>) {
         store.edit { it[TOPICS] = Json.topicsToString(topics) }
+    }
+
+    suspend fun setChannels(channels: List<Channel>) {
+        store.edit { it[CHANNELS] = Json.channelsToString(channels) }
     }
 
     suspend fun setWakeMinutes(minutes: Int) {
@@ -62,5 +70,6 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val WAKE = intPreferencesKey("wake_minutes")
         private val UPDATED = longPreferencesKey("last_updated")
         private val ERROR = stringPreferencesKey("last_error")
+        private val CHANNELS = stringPreferencesKey("channels")
     }
 }

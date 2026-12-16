@@ -17,9 +17,10 @@ import kotlinx.coroutines.withContext
 
 /**
  * The one way stories get updated (from the app, the background job or the
- * morning alarm): fetch every topic, at most 2 at once; merge with what's
- * saved; drop old stories; save; then fetch any new website icons.
- * A topic whose fetch fails keeps its saved stories.
+ * morning alarm): fetch every topic and video channel, at most 2 at once;
+ * merge with what's saved; drop old ones; save; then fetch any new website
+ * icons and video pictures. A topic or channel whose fetch fails keeps what
+ * it had. Videos never count towards "no internet": that's about the news.
  * [onChanged] runs once the stories are saved, and again once new icons
  * are in, so the home-screen widget can redraw.
  */
@@ -32,9 +33,20 @@ class Refresher(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val parallel: Int = 2,
     private val onChanged: suspend () -> Unit = {},
+    private val video: VideoParts? = null,
 ) {
 
-    data class Outcome(val updated: List<String>, val failed: List<String>) {
+    /** What videos need: where they come from, where they're saved, and their pictures. */
+    class VideoParts(val source: VideoSource, val store: VideoStore, val thumbs: ThumbCache?)
+
+    data class Outcome(
+        val updated: List<String>,
+        val failed: List<String>,
+        val videosUpdated: List<String> = emptyList(),
+        val videosFailed: List<String> = emptyList(),
+        /** Why a channel's fetch failed (the last one to fail), for the debug log. */
+        val videoError: String? = null,
+    ) {
         /** True when nothing could be fetched, which usually means no internet. */
         val allFailed get() = updated.isEmpty() && failed.isNotEmpty()
     }
@@ -70,11 +82,16 @@ class Refresher(
     }
 
     private suspend fun fetchAndSave(): Outcome {
-        val topics = settings.current().topics
+        val current = settings.current()
+        val topics = current.topics
+        val channels = if (video != null) current.channels else emptyList()
         val gate = Semaphore(parallel)
         var lastError: Exception? = null
-        val fresh: Map<String, List<Article>?> = coroutineScope {
-            topics.map { t ->
+        var videoError: Exception? = null
+        var fresh: Map<String, List<Article>?> = emptyMap()
+        var freshVideos: Map<String, List<Video>?> = emptyMap()
+        coroutineScope {
+            val news = topics.map { t ->
                 async {
                     gate.withPermit {
                         t.id to try {
@@ -87,7 +104,23 @@ class Refresher(
                         }
                     }
                 }
-            }.awaitAll().toMap()
+            }
+            val videos = channels.map { c ->
+                async {
+                    gate.withPermit {
+                        c.id to try {
+                            video!!.source.fetch(c)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            videoError = e
+                            null
+                        }
+                    }
+                }
+            }
+            fresh = news.awaitAll().toMap()
+            freshVideos = videos.awaitAll().toMap()
         }
 
         val now = clock()
@@ -96,10 +129,18 @@ class Refresher(
             articles.save(saved)
             saved
         }
+        val mergedVideos = video?.let { v ->
+            withContext(io) {
+                VideoCachePolicy.mergeAll(channels, v.store.load(), freshVideos, now).also(v.store::save)
+            }
+        }
 
         val outcome = Outcome(
             updated = topics.filter { fresh[it.id] != null }.map { it.id },
             failed = topics.filter { fresh[it.id] == null }.map { it.id },
+            videosUpdated = channels.filter { freshVideos[it.id] != null }.map { it.id },
+            videosFailed = channels.filter { freshVideos[it.id] == null }.map { it.id },
+            videoError = videoError?.let { "${it::class.simpleName}: ${it.message}" },
         )
         if (outcome.updated.isNotEmpty()) {
             settings.markUpdated(now)
@@ -108,21 +149,38 @@ class Refresher(
         }
         onChanged()
 
+        var pictures = false
         if (icons != null && outcome.updated.isNotEmpty()) {
             // Icons only for the stories the app and widget actually show.
             val shown = topics.flatMap { t -> Ranker.forTopic(merged[t.id].orEmpty(), now) }
                 .mapNotNull { IconCache.hostOf(it.article.sourceUrl) }
                 .toSet()
             try {
-                val tried = icons.fetchMissing(shown)
+                pictures = icons.fetchMissing(shown)
                 icons.prune(merged.values.flatten().mapNotNull { IconCache.hostOf(it.sourceUrl) }.toSet())
-                if (tried) onChanged()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 // Icons are a nicety; the first letter shows instead.
             }
         }
+        val thumbs = video?.thumbs
+        if (thumbs != null && mergedVideos != null) {
+            // Pictures only for the videos the app and widget show.
+            val shown = (
+                VideoRanker.best(mergedVideos, now) +
+                    VideoRanker.best(mergedVideos, now, VideoRanker.WIDGET_TOTAL, VideoRanker.WIDGET_PER_CHANNEL)
+                ).mapTo(HashSet()) { it.video.videoId }
+            try {
+                if (thumbs.fetchMissing(shown)) pictures = true
+                thumbs.prune(shown)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Pictures are a nicety; a plain tile shows instead.
+            }
+        }
+        if (pictures) onChanged()
         return outcome
     }
 

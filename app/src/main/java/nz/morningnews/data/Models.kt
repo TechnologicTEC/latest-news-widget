@@ -48,3 +48,34 @@ object StarterTopics {
         ),
     )
 }
+
+/** A YouTube channel the reader watches. [id] is YouTube's channel id ("UC" + 22 characters). */
+data class Channel(val id: String, val name: String)
+
+/**
+ * One video as stored and shown. [views] is YouTube's view count when fetched;
+ * [feedRank] is its position in the channel's feed (0 = newest).
+ */
+data class Video(
+    val channelId: String,
+    val videoId: String,
+    val title: String,
+    val channelName: String,
+    val publishedAt: Long?,
+    val views: Long?,
+    val feedRank: Int,
+) {
+    /** Opens in the YouTube app when it's installed, otherwise in the browser. */
+    val link: String get() = "https://www.youtube.com/watch?v=$videoId"
+}
+
+/**
+ * The channels the app starts with. These are stand-ins for testing until
+ * the reader's own list is set; they can be changed in Settings.
+ */
+object StarterChannels {
+    val all = listOf(
+        Channel("UCB_qr75-ydFVKSF9Dmo6izg", "FORMULA 1"),
+        Channel("UCxPAYgO8OpFev3PUTKbsxNw", "1News"),
+    )
+}

@@ -53,4 +53,37 @@ object Json {
             publishedAt = if (o.isNull("publishedAt")) null else o.getLong("publishedAt"),
             feedRank = o.optInt("rank", 0),
         )
+
+    fun channelsToString(channels: List<Channel>): String =
+        JSONArray().apply {
+            channels.forEach { c -> put(JSONObject().put("id", c.id).put("name", c.name)) }
+        }.toString()
+
+    fun channelsFromString(text: String): List<Channel> {
+        val arr = JSONArray(text)
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            Channel(id = o.getString("id"), name = o.getString("name"))
+        }
+    }
+
+    fun videoToJson(v: Video): JSONObject =
+        JSONObject()
+            .put("id", v.videoId)
+            .put("title", v.title)
+            .put("channel", v.channelName)
+            .put("publishedAt", v.publishedAt ?: JSONObject.NULL)
+            .put("views", v.views ?: JSONObject.NULL)
+            .put("rank", v.feedRank)
+
+    fun videoFromJson(channelId: String, o: JSONObject): Video =
+        Video(
+            channelId = channelId,
+            videoId = o.getString("id"),
+            title = o.getString("title"),
+            channelName = o.optString("channel", ""),
+            publishedAt = if (o.isNull("publishedAt")) null else o.getLong("publishedAt"),
+            views = if (o.isNull("views")) null else o.getLong("views"),
+            feedRank = o.optInt("rank", 0),
+        )
 }

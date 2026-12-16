@@ -154,4 +154,91 @@ class RefresherTest {
         assertNull(second.await())
         assertEquals(topics.size, source.fetches.get())
     }
+
+    // ---- Videos ----
+
+    private val channels = listOf(Channel("UCaaaaaaaaaaaaaaaaaaaaaa", "A"), Channel("UCbbbbbbbbbbbbbbbbbbbbbb", "B"))
+
+    private fun video(ch: Channel, n: Int, ageHours: Long = 2) =
+        Video(ch.id, "${ch.name}$n", "${ch.name} video $n", ch.name, now - ageHours * hour, 100, n)
+
+    private class FakeVideos(val videos: Map<String, List<Video>>, val failing: Set<String> = emptySet()) : VideoSource {
+        override suspend fun fetch(channel: Channel): List<Video> {
+            delay(5)
+            if (channel.id in failing) throw IOException("503")
+            return videos[channel.id].orEmpty()
+        }
+        override suspend fun nameOf(channelId: String): String? = null
+    }
+
+    private fun setupWithVideos(
+        news: NewsSource,
+        videos: VideoSource,
+        http: CountingHttp = CountingHttp(),
+        onChanged: suspend () -> Unit = {},
+    ): Pair<Refresher, VideoStore> {
+        runBlocking { settings.setChannels(channels) }
+        val store = VideoStore(MemoryBytes())
+        val thumbs = ThumbCache(File(tmp.root, "thumbs"), http, Dispatchers.IO)
+        val refresher = Refresher(
+            settings, articles, news, null, { now }, Dispatchers.IO,
+            onChanged = onChanged,
+            video = Refresher.VideoParts(videos, store, thumbs),
+        )
+        return refresher to store
+    }
+
+    private fun allNews() = FakeSource(topics.associate { t -> t.id to listOf(a(t.id, 0)) })
+
+    @Test
+    fun `saves each channel's videos and fetches their pictures`() = runBlocking {
+        val http = CountingHttp()
+        val videos = FakeVideos(channels.associate { c -> c.id to listOf(video(c, 0), video(c, 1)) })
+        val (refresher, store) = setupWithVideos(allNews(), videos, http)
+        val outcome = refresher.refresh()
+        assertEquals(channels.map { it.id }, outcome.videosUpdated)
+        assertEquals(2, store.load().getValue(channels[0].id).size)
+        val pictures = http.urls.filter { "ytimg" in it }
+        assertEquals(4, pictures.size)
+        assertTrue(File(tmp.root, "thumbs/A0.jpg").exists())
+    }
+
+    @Test
+    fun `a channel that fails keeps its videos, and videos never mean no internet`() = runBlocking {
+        val good = FakeVideos(channels.associate { c -> c.id to listOf(video(c, 0)) })
+        val (first, store) = setupWithVideos(allNews(), good)
+        first.refresh()
+        val failing = FakeVideos(emptyMap(), failing = channels.map { it.id }.toSet())
+        val second = Refresher(
+            settings, articles, allNews(), null, { now }, Dispatchers.IO,
+            video = Refresher.VideoParts(failing, store, null),
+        )
+        val outcome = second.refresh()
+        assertEquals(channels.map { it.id }, outcome.videosFailed)
+        assertEquals(1, store.load().getValue(channels[1].id).size)
+        assertNull("news worked, so no error", settings.current().lastError)
+    }
+
+    @Test
+    fun `a removed channel's videos and pictures go`() = runBlocking {
+        val videos = FakeVideos(channels.associate { c -> c.id to listOf(video(c, 0)) })
+        val (refresher, store) = setupWithVideos(allNews(), videos)
+        refresher.refresh()
+        settings.setChannels(channels.take(1))
+        refresher.refresh()
+        assertEquals(setOf(channels[0].id), store.load().keys)
+        assertTrue(File(tmp.root, "thumbs/A0.jpg").exists())
+        assertTrue(!File(tmp.root, "thumbs/B0.jpg").exists())
+    }
+
+    @Test
+    fun `tells the widget again when new pictures arrive`() = runBlocking {
+        var calls = 0
+        val videos = FakeVideos(channels.associate { c -> c.id to listOf(video(c, 0)) })
+        val (refresher, _) = setupWithVideos(allNews(), videos, onChanged = { calls++ })
+        refresher.refresh()
+        assertEquals("saved, then pictures", 2, calls)
+        refresher.refresh()
+        assertEquals("pictures already saved: one redraw", 3, calls)
+    }
 }

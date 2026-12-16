@@ -18,22 +18,36 @@ interface NewsSource {
 /** Minimal HTTP GET, so tests can supply canned responses. */
 interface Http {
     fun <T> get(url: String, read: (InputStream) -> T): T
+
+    /**
+     * The same, but as a desktop web browser. YouTube's channel pages only
+     * name the channel's id in their desktop version.
+     */
+    fun <T> getAsDesktop(url: String, read: (InputStream) -> T): T = get(url, read)
 }
+
+/** The server answered with an error code, such as 404 or 503. */
+class HttpStatusException(val code: Int) : IOException("HTTP $code")
 
 /** Plain HttpURLConnection with short timeouts. No third-party HTTP library. */
 class UrlConnectionHttp(
     private val connectTimeoutMs: Int = 10_000,
     private val readTimeoutMs: Int = 15_000,
 ) : Http {
-    override fun <T> get(url: String, read: (InputStream) -> T): T {
+    override fun <T> get(url: String, read: (InputStream) -> T): T = get(url, USER_AGENT, read)
+
+    override fun <T> getAsDesktop(url: String, read: (InputStream) -> T): T = get(url, DESKTOP_AGENT, read)
+
+    private fun <T> get(url: String, agent: String, read: (InputStream) -> T): T {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = connectTimeoutMs
             conn.readTimeout = readTimeoutMs
             conn.instanceFollowRedirects = true
-            conn.setRequestProperty("User-Agent", USER_AGENT)
+            conn.setRequestProperty("User-Agent", agent)
+            if (agent == DESKTOP_AGENT) conn.setRequestProperty("Accept-Language", "en")
             val code = conn.responseCode
-            if (code !in 200..299) throw IOException("HTTP $code")
+            if (code !in 200..299) throw HttpStatusException(code)
             return conn.inputStream.buffered().use(read)
         } finally {
             conn.disconnect()
@@ -42,6 +56,7 @@ class UrlConnectionHttp(
 
     companion object {
         const val USER_AGENT = "Mozilla/5.0 (Linux; Android) LatestNewsWidget/1.0"
+        const val DESKTOP_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) LatestNewsWidget/1.0"
     }
 }
 

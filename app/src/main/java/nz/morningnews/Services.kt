@@ -1,13 +1,18 @@
 package nz.morningnews
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.util.Log
 import android.util.Xml
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import nz.morningnews.data.ArticleStore
+import nz.morningnews.data.AtomParser
+import nz.morningnews.data.ChannelFinder
 import nz.morningnews.data.GoogleNewsRssSource
 import nz.morningnews.data.IconCache
 import nz.morningnews.data.Refresher
@@ -16,7 +21,11 @@ import nz.morningnews.data.RssParser
 import nz.morningnews.data.SettingsStore
 import nz.morningnews.data.Topic
 import nz.morningnews.data.TopicEditor
+import nz.morningnews.data.ThumbCache
 import nz.morningnews.data.UrlConnectionHttp
+import nz.morningnews.data.VideoRanker
+import nz.morningnews.data.VideoStore
+import nz.morningnews.data.YouTubeRssSource
 import nz.morningnews.widget.NewsWidget
 import nz.morningnews.work.Scheduler
 import java.io.File
@@ -29,20 +38,46 @@ class Services private constructor(private val context: Context) {
     val settings = SettingsStore(context.settingsDataStore)
     val articles = ArticleStore(File(context.filesDir, "articles.json"))
     val icons = IconCache(File(context.filesDir, "icons"), http)
+    val videos = VideoStore(File(context.filesDir, "videos.json"))
+    val thumbs = ThumbCache(File(context.filesDir, "thumbs"), http)
+    private val videoSource = YouTubeRssSource(http, AtomParser { Xml.newPullParser() })
+
+    /** Turns a pasted YouTube link into a channel (Settings → Add a channel). */
+    val channelFinder = ChannelFinder(http, videoSource)
+
     val refresher = Refresher(
         settings = settings,
         articles = articles,
         source = GoogleNewsRssSource(http, RssParser { Xml.newPullParser() }),
         icons = icons,
-        onChanged = { NewsWidget.updateAll(context) },
+        onChanged = {
+            NewsWidget.updateAll(context)
+            logVideos()
+        },
+        video = Refresher.VideoParts(videoSource, videos, thumbs),
     )
+
+    /** Debug builds only: lists the saved videos, best first, in logcat (tag LatestNews). */
+    private suspend fun logVideos() {
+        if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        val now = System.currentTimeMillis()
+        val saved = withContext(Dispatchers.IO) { videos.load() }
+        val best = VideoRanker.best(saved, now)
+        val lines = best.mapIndexed { i, s ->
+            val v = s.video
+            val hours = v.publishedAt?.let { (now - it) / 3_600_000 }
+            "${i + 1}. ${v.channelName} · ${hours}h ago · ${v.views} views · ${"%.2f".format(s.score)} · ${v.title}" +
+                if (thumbs.file(v.videoId) != null) " [picture]" else ""
+        }
+        Log.d("LatestNews", "Videos, best first (${saved.values.sumOf { it.size }} saved):\n" + lines.joinToString("\n"))
+    }
 
     /** Lives as long as the app's process, so a refresh isn't cut short by turning the phone. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Fetches new stories if the saved ones are over an hour old. */
     fun refreshIfStale() {
-        scope.launch { refresher.refreshIfStale() }
+        scope.launch { refresher.refreshIfStale()?.let(::logOutcome) }
     }
 
     /**
@@ -50,7 +85,18 @@ class Services private constructor(private val context: Context) {
      * If a refresh is already running, this one runs straight after it.
      */
     fun refreshNow() {
-        scope.launch { refresher.refresh() }
+        scope.launch { logOutcome(refresher.refresh()) }
+    }
+
+    /** Debug builds only: how the last fetch went, in logcat (tag LatestNews). */
+    private fun logOutcome(o: Refresher.Outcome) {
+        if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        Log.d(
+            "LatestNews",
+            "Fetch: ${o.updated.size} topics updated, ${o.failed.size} failed; " +
+                "${o.videosUpdated.size} channels updated, ${o.videosFailed.size} failed" +
+                (o.videoError?.let { " ($it)" } ?: ""),
+        )
     }
 
     /** Adds a topic ([before] is null) or saves changes to one, then fetches if its search changed. */
